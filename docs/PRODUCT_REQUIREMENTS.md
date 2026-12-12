@@ -17,6 +17,6 @@ AutoScout supports a research-to-purchase workflow for a tall driver with a long
 
 ## Initial assumptions
 
-The referenced workbook and dealership guide were not present in the repository. The shortlist in `src/database/seed.ts` is therefore an illustrative implementation of the supplied problem statement, not authoritative vehicle research. Discrepancies must be resolved by importing the actual workbook and verifying its sources.
+The supplied workbook is seeded into `src/database/seed.ts`. Its qualitative scores and shopping targets are preserved; the app does not represent them as measured failure rates or live listings. Physical-fit estimates remain provisional until actual dealership evaluations are recorded.
 
 Vehicle modification planning, automatic dealership scraping, cloud synchronization, accounts, and paid backend features are intentionally outside this MVP.

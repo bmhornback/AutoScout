@@ -6,7 +6,6 @@ Mobile shell, shortlist, VIN records, quick/detailed fit, test drives, durabilit
 
 ## Near term
 
-- Restore compressed photo blobs in a versioned, integrity-checked backup.
 - Add authoritative workbook fixtures and exact workbook scoring mappings.
 - Add configurable import column mapping and duplicate merge UI.
 - Add archived record views and evaluation source photos by category.

@@ -14,13 +14,17 @@ export interface ImportPreview {
   duplicateCount: number
 }
 
-const aliases: Record<keyof Pick<Vehicle, 'manufacturer' | 'model' | 'years' | 'engine' | 'displacement' | 'transmission' | 'drivetrain' | 'status' | 'mpg' | 'price' | 'mileage' | 'cargo' | 'reliabilityNotes' | 'concerns'>, string[]> = {
-  manufacturer: ['manufacturer', 'make', 'brand'], model: ['model'], years: ['years', 'model years', 'year range'],
-  engine: ['engine', 'powertrain'], displacement: ['displacement', 'engine displacement', 'liters'],
-  transmission: ['transmission'], drivetrain: ['drivetrain', 'drive'], status: ['status', 'candidate status'],
-  mpg: ['mpg', 'combined mpg'], price: ['price', 'purchase price'], mileage: ['mileage', 'target mileage'],
-  cargo: ['cargo', 'cargo capacity'], reliabilityNotes: ['durability', 'reliability', 'assessment'],
-  concerns: ['concerns', 'reliability concerns', 'known issues'],
+const aliases: Record<keyof Pick<Vehicle, 'manufacturer' | 'model' | 'years' | 'targetTrim' | 'engine' | 'displacement' | 'transmission' | 'drivetrain' | 'status' | 'mpg' | 'legroom' | 'headroom' | 'targetLow' | 'targetHigh' | 'price' | 'mileage' | 'cargo' | 'groundClearance' | 'reliabilityNotes' | 'concerns' | 'inspectionNotes' | 'engineConfidence' | 'transmissionConfidence' | 'certainty' | 'reportedDurability' | 'estimatedFit'>, string[]> = {
+  manufacturer: ['manufacturer', 'make', 'brand'], model: ['vehicle', 'model'], years: ['years', 'model years', 'year range'], targetTrim: ['target trim (awd)', 'target trim'],
+  engine: ['engine', 'engine / transmission', 'powertrain'], displacement: ['displacement', 'engine displacement', 'liters'],
+  transmission: ['transmission'], drivetrain: ['drivetrain', 'drive'], status: ['priority', 'status', 'candidate status'],
+  mpg: ['mpg', 'combined mpg'], legroom: ['legroom (in)', 'legroom'], headroom: ['headroom (in)', 'headroom'],
+  targetLow: ['target low ($)', 'target low'], targetHigh: ['target high ($)', 'target high'], price: ['price', 'purchase price'], mileage: ['mileage', 'target mileage'],
+  cargo: ['max cargo (ft³)', 'cargo', 'cargo capacity'], groundClearance: ['clearance (in)', 'clearance'], reliabilityNotes: ['durability strengths', 'durability', 'reliability', 'assessment'],
+  concerns: ['reliability concerns', 'concerns', 'known issues'], inspectionNotes: ['inspection focus', 'inspection'],
+  engineConfidence: ['engine confidence'], transmissionConfidence: ['transmission confidence'],
+  certainty: ['long-term uncertainty', 'uncertainty', 'long term uncertainty', 'certainty'],
+  reportedDurability: ['durability /10', 'durability'], estimatedFit: ['est. fit /10', 'estimated fit'],
 }
 
 export async function previewSpreadsheet(file: File): Promise<ImportPreview> {
@@ -31,7 +35,12 @@ export async function previewSpreadsheet(file: File): Promise<ImportPreview> {
 }
 
 export function previewRows(sheets: string[], sheet: string, rows: SheetData): ImportPreview {
-  const columns = (rows[0] ?? []).map((value) => String(value ?? '').trim())
+  const headerIndex = rows.findIndex((row) => row.some((value) => {
+    const text = String(value ?? '').trim().toLowerCase()
+    return text === 'vehicle' || text === 'model'
+  }))
+  const dataStart = headerIndex >= 0 ? headerIndex : 0
+  const columns = (rows[dataStart] ?? []).map((value) => String(value ?? '').trim())
   const mapping: Record<string, string> = {}
   for (const [field, names] of Object.entries(aliases)) {
     const match = columns.find((column) => names.includes(column.toLowerCase()))
@@ -42,27 +51,48 @@ export function previewRows(sheets: string[], sheet: string, rows: SheetData): I
   const errors: string[] = []
   const seen = new Set<string>()
   let duplicateCount = 0
-  for (const [index, row] of rows.slice(1).entries()) {
+  for (const [index, row] of rows.slice(dataStart + 1).entries()) {
     const get = (field: string) => {
       const column = mapping[field]
       return column ? row[columns.indexOf(column)] : undefined
     }
-    const manufacturer = String(get('manufacturer') ?? '').trim()
-    const model = String(get('model') ?? '').trim()
-    if (!manufacturer || !model) { errors.push(`Row ${index + 2}: manufacturer and model are required`); continue }
+    const vehicleName = String(get('model') ?? '').trim()
+    const explicitManufacturer = String(get('manufacturer') ?? '').trim()
+    const hasManufacturerColumn = Boolean(mapping.manufacturer)
+    const manufacturer = hasManufacturerColumn ? explicitManufacturer : vehicleName.split(/\s+/)[0] || ''
+    const model = hasManufacturerColumn ? vehicleName : vehicleName.split(/\s+/).slice(1).join(' ')
+    const statusText = String(get('status') ?? '').trim()
+    const inferredStatus = ['Primary', 'Reserve', 'Optional', 'Watchlist', 'Finalist', 'Eliminated', 'Purchased', 'Archived']
+      .find((item) => item.toLowerCase() === statusText.toLowerCase())
     const number = (field: string) => {
       const value = Number(String(get(field) ?? '').replace(/[$,]/g, ''))
       return Number.isFinite(value) && get(field) !== undefined ? value : null
     }
+    const reportedDurability = number('reportedDurability')
+    if (!manufacturer || !model) { errors.push(`Row ${index + 2}: manufacturer and model are required`); continue }
+    const normalizeConfidence = (field: 'engineConfidence' | 'transmissionConfidence') => {
+      const value = String(get(field) ?? '').trim().toLowerCase().replace(/[–-]/g, '-')
+      const match = (['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown'] as const)
+        .find((item) => item.toLowerCase().replace(/[–-]/g, '-') === value)
+      return match ?? 'Unknown'
+    }
+    const normalizeCertainty = () => {
+      const value = String(get('certainty') ?? '').trim().toLowerCase().replace(/[–-]/g, '-')
+      const match = (['Low', 'Low-moderate', 'Moderate', 'Moderate-high', 'High', 'Unknown'] as const)
+        .find((item) => item.toLowerCase().replace(/[–-]/g, '-') === value)
+      return match ?? 'Unknown'
+    }
     const raw = {
-      id: id(), manufacturer, model, years: String(get('years') ?? ''), generation: '', trims: '',
+      id: id(), manufacturer, model, years: String(get('years') ?? ''), generation: '', trims: '', targetTrim: String(get('targetTrim') ?? ''),
       engine: String(get('engine') ?? 'Unknown'), fuelType: 'Unknown', fuelGrade: 'Unknown', hybridStatus: 'Unknown', displacement: number('displacement'),
       transmission: String(get('transmission') ?? 'Unknown'), drivetrain: String(get('drivetrain') ?? 'Unknown'),
-      mpg: number('mpg'), cargo: number('cargo'), groundClearance: null, price: number('price'), mileage: number('mileage'),
-      status: ['Primary', 'Reserve', 'Optional', 'Watchlist', 'Finalist', 'Eliminated', 'Purchased', 'Archived'].includes(String(get('status'))) ? String(get('status')) : 'Optional',
-      engineConfidence: 'Unknown', transmissionConfidence: 'Unknown', certainty: 'Unknown', estimatedFit: null,
+      mpg: number('mpg'), legroom: number('legroom'), headroom: number('headroom'), cargo: number('cargo'),
+      groundClearance: number('groundClearance'), price: number('price'), targetLow: number('targetLow'), targetHigh: number('targetHigh'), mileage: number('mileage'),
+      status: inferredStatus ?? 'Optional',
+      engineConfidence: normalizeConfidence('engineConfidence'), transmissionConfidence: normalizeConfidence('transmissionConfidence'),
+      certainty: normalizeCertainty(), reportedDurability, estimatedFit: number('estimatedFit'),
       reliabilityNotes: String(get('reliabilityNotes') ?? 'Unknown'), concerns: String(get('concerns') ?? 'Unknown'),
-      inspectionNotes: '', sources: `Imported from ${sheet}`, notes: '', eliminationReason: '',
+      inspectionNotes: String(get('inspectionNotes') ?? ''), sources: `Imported from ${sheet}`, notes: '', eliminationReason: '',
       lastVerified: null, createdAt: now, updatedAt: now,
     }
     const parsed = vehicleSchema.safeParse(raw)

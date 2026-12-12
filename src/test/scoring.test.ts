@@ -8,12 +8,13 @@ describe('AutoScout scoring', () => {
     expect(weightedAverage([{ score: 80, weight: 60 }, { score: null, weight: 40 }])).toEqual({ score: 80, completeness: .6 })
   })
   it('does not score unknown durability as passing', () => {
-    expect(durabilityScore(seedVehicles[0], seedSettings.durabilityWeights)).toEqual({ score: null, completeness: 0 })
+    const unknown = { ...seedVehicles[0], reportedDurability: null, engineConfidence: 'Unknown' as const, transmissionConfidence: 'Unknown' as const, certainty: 'Unknown' as const }
+    expect(durabilityScore(unknown, seedSettings.durabilityWeights)).toEqual({ score: null, completeness: 0 })
   })
   it('calculates configured durability and overall weights', () => {
-    const vehicle = { ...seedVehicles[0], engineConfidence: 'High' as const, transmissionConfidence: 'Moderate' as const, certainty: 'Moderate-high' as const }
+    const vehicle = { ...seedVehicles[0], reportedDurability: null, engineConfidence: 'High' as const, transmissionConfidence: 'Moderate' as const, certainty: 'Moderate-high' as const }
     const durability = durabilityScore(vehicle, seedSettings.durabilityWeights)
-    expect(durability.score).toBeCloseTo(75.5)
+    expect(durability.score).toBeCloseTo(7.55)
     expect(purchasingScore(90, durability.score, seedSettings.decisionWeights).score).toBeCloseTo(83.475)
   })
   it('keeps incomplete fit visibly incomplete', () => {

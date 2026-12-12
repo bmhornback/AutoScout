@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { BackupPayload, Dealership, DealershipVisit, FitEvaluation, IndividualVehicle, Photo, Settings, TestDrive, Vehicle } from '../domain/models'
+import type { BackupPayload, Dealership, DealershipVisit, FitEvaluation, IndividualVehicle, Photo, PhotoBackup, Settings, TestDrive, Vehicle } from '../domain/models'
 import { seedSettings, seedVehicles } from './seed'
 
 class AutoScoutDatabase extends Dexie {
@@ -26,11 +26,21 @@ class AutoScoutDatabase extends Dexie {
     })
   }
   async exportAll(): Promise<BackupPayload> {
-    const [vehicles, individualVehicles, evaluations, testDrives, dealerships, visits, settings] = await Promise.all([
+    const [vehicles, individualVehicles, evaluations, testDrives, dealerships, visits, settings, photos] = await Promise.all([
       this.vehicles.toArray(), this.individualVehicles.toArray(), this.evaluations.toArray(),
       this.testDrives.toArray(), this.dealerships.toArray(), this.visits.toArray(), this.settings.toArray(),
+      this.photos.toArray(),
     ])
-    return { schemaVersion: 1, exportedAt: new Date().toISOString(), vehicles, individualVehicles, evaluations, testDrives, dealerships, visits, settings }
+    const photoBackups: PhotoBackup[] = await Promise.all(photos.map(async (photo) => ({
+      id: photo.id,
+      individualVehicleId: photo.individualVehicleId,
+      category: photo.category,
+      name: photo.name,
+      mimeType: photo.blob.type,
+      dataUrl: await blobToDataUrl(photo.blob),
+      createdAt: photo.createdAt,
+    })))
+    return { schemaVersion: 1, exportedAt: new Date().toISOString(), vehicles, individualVehicles, evaluations, testDrives, dealerships, visits, settings, photos: photoBackups }
   }
   async restore(payload: BackupPayload, overwrite = false) {
     if (payload.schemaVersion !== 1) throw new Error('This backup version is not supported.')
@@ -42,6 +52,31 @@ class AutoScoutDatabase extends Dexie {
     await this.dealerships.bulkPut(payload.dealerships)
     await this.visits.bulkPut(payload.visits)
     await this.settings.bulkPut(payload.settings)
+    if (overwrite) await this.photos.clear()
+    if (payload.photos) {
+      await this.photos.bulkPut(await Promise.all(payload.photos.map(async (photo) => ({
+        id: photo.id,
+        individualVehicleId: photo.individualVehicleId,
+        category: photo.category,
+        name: photo.name,
+        blob: await dataUrlToBlob(photo.dataUrl, photo.mimeType),
+        createdAt: photo.createdAt,
+      }))))
+    }
   }
 }
 export const db = new AutoScoutDatabase()
+
+async function blobToDataUrl(blob: Blob): Promise<string> {
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('Unable to read photo'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+async function dataUrlToBlob(dataUrl: string, mimeType: string): Promise<Blob> {
+  const response = await fetch(dataUrl)
+  return await response.blob().then((blob) => blob.type ? blob : new Blob([blob], { type: mimeType }))
+}
