@@ -14,7 +14,8 @@ const candidates: Array<Pick<Vehicle, 'manufacturer' | 'model' | 'status' | 'eng
   { manufacturer: 'Toyota', model: '4Runner', status: 'Watchlist', engine: '4.0L V6', displacement: 4, transmission: 'Automatic', drivetrain: '4WD' },
 ]
 export const seedVehicles: Vehicle[] = candidates.map((candidate, index) => ({
-  ...candidate, id: `seed-${index + 1}`, generation: '', years: '', trims: '', mpg: null, cargo: null,
+  ...candidate, id: `seed-${index + 1}`, generation: '', years: '', trims: '', fuelType: 'Conventional gasoline',
+  fuelGrade: 'Regular 87 octane', hybridStatus: 'Non-hybrid', mpg: null, cargo: null,
   groundClearance: null, price: null, mileage: null, engineConfidence: 'Unknown',
   transmissionConfidence: 'Unknown', certainty: 'Unknown', estimatedFit: null,
   reliabilityNotes: 'Unknown — authoritative workbook was not supplied.', concerns: 'Unknown',
@@ -32,6 +33,8 @@ export const seedSettings: Settings = {
     { id: 'displacement', label: 'Engine displacement at least 2.0L', field: 'displacement', operator: '>=', value: 2, enabled: true, mandatory: true },
     { id: 'drivetrain', label: 'AWD or 4WD', field: 'drivetrain', operator: 'includes', value: 'WD', enabled: true, mandatory: true },
     { id: 'hybrid', label: 'Hybrid excluded', field: 'engine', operator: 'excludes', value: 'hybrid', enabled: true, mandatory: true },
+    { id: 'fuel', label: 'Conventional gasoline', field: 'fuel', operator: 'includes', value: 'gasoline', enabled: true, mandatory: true },
+    { id: 'grade', label: 'Regular unleaded 87 octane', field: 'fuel', operator: 'includes', value: 'regular', enabled: true, mandatory: true },
   ],
   fuelPrice: 4.5, annualMiles: 30000, ownershipYears: 10, interestRate: 7, theme: 'system', schemaVersion: 1,
 }

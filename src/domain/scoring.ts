@@ -52,7 +52,7 @@ export function evaluateRequirements(vehicle: Vehicle, requirements: Requirement
   return requirements.filter((requirement) => requirement.enabled).map((requirement) => {
     const source = requirement.field === 'price' ? vehicle.price : requirement.field === 'mileage' ? vehicle.mileage
       : requirement.field === 'displacement' ? vehicle.displacement : requirement.field === 'drivetrain' ? vehicle.drivetrain
-      : requirement.field === 'engine' ? vehicle.engine : ''
+      : requirement.field === 'engine' ? vehicle.engine : `${vehicle.fuelType} ${vehicle.fuelGrade}`
     if (source === null || source === '') return { outcome: 'Unknown', reason: `${requirement.label} is not known`, requirement }
     const expected = requirement.value
     const passes = requirement.operator === '<=' ? Number(source) <= Number(expected)

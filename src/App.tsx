@@ -120,7 +120,7 @@ function PageHeading({ title, subtitle, action }: { title: string; subtitle: str
 
 function Dashboard(p: SharedProps) {
   const counts = Object.fromEntries(candidateStatuses.map((status) => [status, p.vehicles.filter((vehicle) => vehicle.status === status).length]))
-  const highest = [...p.vehicles].filter((vehicle) => vehicle.status !== 'Watchlist').sort((a, b) =>
+  const highest = [...p.vehicles].filter((vehicle) => vehicle.status !== 'Watchlist' && purchasingScore(vehicle.estimatedFit ? vehicle.estimatedFit * 10 : null, durabilityScore(vehicle, p.settings.durabilityWeights).score, p.settings.decisionWeights).score !== null).sort((a, b) =>
     (purchasingScore(a.estimatedFit ? a.estimatedFit * 10 : null, durabilityScore(a, p.settings.durabilityWeights).score, p.settings.decisionWeights).score ?? -1) -
     (purchasingScore(b.estimatedFit ? b.estimatedFit * 10 : null, durabilityScore(b, p.settings.durabilityWeights).score, p.settings.decisionWeights).score ?? -1)).reverse().slice(0, 3)
   const metrics = [
@@ -190,7 +190,7 @@ function Shortlist(p: SharedProps & { compareIds: string[]; setCompareIds: (ids:
 }
 
 function blankVehicle(): Vehicle {
-  return { id: uid(), manufacturer: '', model: '', generation: '', years: '', trims: '', engine: 'Unknown', displacement: null,
+  return { id: uid(), manufacturer: '', model: '', generation: '', years: '', trims: '', engine: 'Unknown', fuelType: 'Conventional gasoline', fuelGrade: 'Regular 87 octane', hybridStatus: 'Non-hybrid', displacement: null,
     transmission: 'Unknown', drivetrain: 'Unknown', mpg: null, cargo: null, groundClearance: null, price: null, mileage: null,
     status: 'Optional', engineConfidence: 'Unknown', transmissionConfidence: 'Unknown', certainty: 'Unknown', estimatedFit: null,
     reliabilityNotes: 'Unknown', concerns: 'Unknown', inspectionNotes: '', sources: '', notes: '', eliminationReason: '',
@@ -211,6 +211,9 @@ function VehicleEditor({ vehicle, onClose, notify }: { vehicle: Vehicle; onClose
     <Field label="Generation"><input value={form.generation} onChange={(event) => setForm({ ...form, generation: event.target.value })} /></Field>
     <Field label="Target model years"><input value={form.years} onChange={(event) => setForm({ ...form, years: event.target.value })} /></Field>
     <Field label="Engine"><input value={form.engine} onChange={(event) => setForm({ ...form, engine: event.target.value })} /></Field>
+    <Field label="Fuel type"><input value={form.fuelType} onChange={(event) => setForm({ ...form, fuelType: event.target.value })} /></Field>
+    <Field label="Fuel grade"><input value={form.fuelGrade} onChange={(event) => setForm({ ...form, fuelGrade: event.target.value })} /></Field>
+    <Field label="Hybrid status"><select value={form.hybridStatus} onChange={(event) => setForm({ ...form, hybridStatus: event.target.value as Vehicle['hybridStatus'] })}>{['Non-hybrid', 'Hybrid', 'Plug-in hybrid', 'Mild hybrid', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>
     <Field label="Displacement (L)"><input type="number" step="0.1" value={form.displacement ?? ''} onChange={(event) => setForm({ ...form, displacement: number(event.target.value) })} /></Field>
     <Field label="Transmission"><input value={form.transmission} onChange={(event) => setForm({ ...form, transmission: event.target.value })} /></Field>
     <Field label="Drivetrain"><input value={form.drivetrain} onChange={(event) => setForm({ ...form, drivetrain: event.target.value })} /></Field>
@@ -295,17 +298,17 @@ function Evaluate(p: SharedProps) {
   const [selected, setSelected] = useState(p.individual[0]?.id ?? '')
   const [mode, setMode] = useState<'Quick' | 'Comprehensive'>('Quick')
   const [activeTab, setActiveTab] = useState<'Fit' | 'Drive' | 'Photos'>('Fit')
-  useEffect(() => { if (!selected && p.individual[0]) setSelected(p.individual[0].id) }, [p.individual, selected])
-  const vehicle = p.individual.find((item) => item.id === selected)
-  const existing = p.evaluations.find((item) => item.individualVehicleId === selected)
+  const selectedId = selected || p.individual[0]?.id || ''
+  const vehicle = p.individual.find((item) => item.id === selectedId)
+  const existing = p.evaluations.find((item) => item.individualVehicleId === selectedId)
   return <>
     <PageHeading title="Field evaluation" subtitle="Fast, one-handed workflows optimized for use while safely parked." />
     {p.individual.length === 0 ? <Empty label="Record an individual vehicle before evaluating it" action={() => p.navigate('Vehicles')} /> : <>
-      <Field label="Vehicle to evaluate"><select value={selected} onChange={(event) => setSelected(event.target.value)}>{p.individual.map((item) => { const platform = p.vehicles.find((platform) => platform.id === item.platformId); return <option value={item.id} key={item.id}>{item.year} {platform?.manufacturer} {platform?.model} · {item.vin || 'VIN pending'}</option> })}</select></Field>
+      <Field label="Vehicle to evaluate"><select value={selectedId} onChange={(event) => setSelected(event.target.value)}>{p.individual.map((item) => { const platform = p.vehicles.find((platform) => platform.id === item.platformId); return <option value={item.id} key={item.id}>{item.year} {platform?.manufacturer} {platform?.model} · {item.vin || 'VIN pending'}</option> })}</select></Field>
       <div className="tabs">{(['Fit', 'Drive', 'Photos'] as const).map((item) => <button className={activeTab === item ? 'active' : ''} onClick={() => setActiveTab(item)} key={item}>{item}</button>)}</div>
-      {activeTab === 'Fit' && vehicle && <FitForm key={`${selected}-${mode}`} evaluation={existing} vehicleId={selected} mode={mode} setMode={setMode} notify={p.notify} />}
-      {activeTab === 'Drive' && vehicle && <DriveForm vehicleId={selected} drives={p.drives.filter((drive) => drive.individualVehicleId === selected)} notify={p.notify} />}
-      {activeTab === 'Photos' && vehicle && <PhotoManager vehicleId={selected} notify={p.notify} />}
+      {activeTab === 'Fit' && vehicle && <FitForm key={`${selectedId}-${mode}`} evaluation={existing} vehicleId={selectedId} mode={mode} setMode={setMode} notify={p.notify} />}
+      {activeTab === 'Drive' && vehicle && <DriveForm vehicleId={selectedId} drives={p.drives.filter((drive) => drive.individualVehicleId === selectedId)} notify={p.notify} />}
+      {activeTab === 'Photos' && vehicle && <PhotoManager vehicleId={selectedId} notify={p.notify} />}
     </>}
   </>
 }
@@ -394,20 +397,34 @@ function Compare(p: SharedProps & { ids: string[] }) {
           return <div className="comparison-cell score" key={vehicle.id}>{result.score?.toFixed(1) ?? '—'}<small>{result.completeness < 1 ? 'incomplete / provisional' : 'complete'}</small></div>
         })}{baseline && <div className="comparison-cell baseline">Reference</div>}</div>
       </div></div>}
+    {p.individual.length > 0 && <section className="vin-rankings"><div className="panel-title"><div><h2>VIN-specific purchasing rankings</h2><p>Actual fit takes precedence; individual price and mileage are evaluated separately.</p></div></div>
+      <div className="vehicle-grid">{p.individual.map((record) => {
+        const platform = p.vehicles.find((item) => item.id === record.platformId)
+        if (!platform) return null
+        const evaluation = [...p.evaluations].reverse().find((item) => item.individualVehicleId === record.id) ?? null
+        const actualFit = fitScore(evaluation, p.settings.driverFitWeights)
+        const fit = actualFit.score ?? (platform.estimatedFit === null ? null : platform.estimatedFit * 10)
+        const qualificationVehicle = { ...platform, price: record.advertisedPrice ?? record.outTheDoorPrice ?? platform.price, mileage: record.mileage ?? platform.mileage }
+        const blocked = mandatoryFailure(qualificationVehicle, p.settings.requirements) || platform.status === 'Watchlist' || fitFailed(evaluation)
+        const result = purchasingScore(fit, durabilityScore(platform, p.settings.durabilityWeights).score, p.settings.decisionWeights)
+        return <article className="vehicle-card" key={record.id}><div className="card-top"><span className="status">{record.evaluationStatus}</span><code>{record.vin || 'VIN pending'}</code></div><h2>{record.year} {platform.manufacturer} {platform.model}</h2><div className="score-strip"><span><small>Driver fit</small><b>{fit?.toFixed(0) ?? 'Unknown'}{actualFit.score !== null ? <em>actual</em> : <em>estimated</em>}</b></span><span><small>Overall</small><b>{result.score?.toFixed(0) ?? '—'}</b></span><span><small>Fit complete</small><b>{Math.round(actualFit.completeness * 100)}%</b></span></div><div className={`qualification ${blocked ? 'blocked' : ''}`}><ShieldCheck size={16} />{blocked ? 'Excluded from active ranking' : 'Qualified for active ranking'}</div></article>
+      })}</div>
+    </section>}
   </>
 }
 
 function Dealerships(p: SharedProps) {
   const [form, setForm] = useState<Dealership | null>(null)
   const [visitDealer, setVisitDealer] = useState('')
+  const [visitNotes, setVisitNotes] = useState('')
   const blank = (): Dealership => ({ id: uid(), name: '', address: '', website: '', phone: '', contactName: '', contactPhone: '', contactEmail: '', notes: '' })
   const save = async (event: React.FormEvent) => { event.preventDefault(); if (form) { await db.dealerships.put(form); setForm(null); p.notify('Dealership saved') } }
-  const visit = async () => { await db.visits.add({ id: uid(), dealershipId: visitDealer, date: now(), notes: '', vehicleIds: [] }); setVisitDealer(''); p.notify('Dealership visit recorded') }
+  const visit = async () => { await db.visits.add({ id: uid(), dealershipId: visitDealer, date: now(), notes: visitNotes, vehicleIds: [] }); setVisitDealer(''); setVisitNotes(''); p.notify('Dealership visit recorded') }
   return <>
     <PageHeading title="Dealerships & visits" subtitle="Contacts stay on this device and can be used directly from the field." action={button('Add dealership', Plus, () => setForm(blank()))} />
     <div className="list-cards">{p.dealerships.map((dealer) => <article className="panel" key={dealer.id}><div className="card-top"><h2>{dealer.name}</h2><button className="text-button" onClick={() => setForm(dealer)}>Edit</button></div><p>{dealer.address || 'Address unknown'}</p><div className="contact-links">{dealer.phone && <a href={`tel:${dealer.phone}`}>Call</a>}{dealer.contactEmail && <a href={`mailto:${dealer.contactEmail}`}>Email contact</a>}{dealer.website && <a href={dealer.website} target="_blank" rel="noreferrer">Website</a>}{dealer.address && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dealer.address)}`} target="_blank" rel="noreferrer">Directions</a>}</div><small>{p.visits.filter((item) => item.dealershipId === dealer.id).length} visits · {p.individual.filter((item) => item.dealershipId === dealer.id).length} listings</small><button className="button secondary" onClick={() => setVisitDealer(dealer.id)}><Plus size={16} />Start visit</button></article>)}</div>
     {!p.dealerships.length && <Empty label="No dealerships recorded" action={() => setForm(blank())} />}
-    {visitDealer && <Modal title="Record dealership visit" onClose={() => setVisitDealer('')}><Field label="Visit notes"><textarea onChange={(event) => void db.visits.where('id').equals('__draft__').first().then(() => event.target.value)} placeholder="Notes are autosaved by dealership visit; use vehicle records for evaluations." /></Field><p className="muted">Create individual vehicle records and associate this dealership to include multiple vehicles in a visit.</p><button className="button" onClick={() => void visit()}><Check size={17} />Save visit</button></Modal>}
+    {visitDealer && <Modal title="Record dealership visit" onClose={() => setVisitDealer('')}><Field label="Visit notes"><textarea value={visitNotes} onChange={(event) => setVisitNotes(event.target.value)} placeholder="Goals, contact, vehicles to inspect, and follow-up items." /></Field><p className="muted">Create individual vehicle records and associate this dealership to include multiple vehicles in a visit.</p><button className="button" onClick={() => void visit()}><Check size={17} />Save visit</button></Modal>}
     {form && <Modal title="Dealership" onClose={() => setForm(null)}><form className="form-grid" onSubmit={save}>{(['name', 'address', 'website', 'phone', 'contactName', 'contactPhone', 'contactEmail'] as const).map((field) => <Field label={field.replace(/([A-Z])/g, ' $1')} key={field}><input value={form[field]} onChange={(event) => setForm({ ...form, [field]: event.target.value })} required={field === 'name'} /></Field>)}<Field label="Notes" wide><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field><button className="button" type="submit">Save dealership</button></form></Modal>}
   </>
 }
@@ -450,7 +467,17 @@ function SettingsPage(p: SharedProps) {
         <Field label="Interest rate %"><input type="number" step="0.1" value={settings.interestRate} onChange={(event) => setSettings({ ...settings, interestRate: Number(event.target.value) })} /></Field>
         <Field label="Theme"><select value={settings.theme} onChange={(event) => setSettings({ ...settings, theme: event.target.value as typeof settings.theme })}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></Field>
       </div><button className="button" onClick={() => void saveSettings()}>Save planning settings</button></div>
-      <div className="panel requirement-panel"><div className="panel-title"><h2>Purchasing requirements</h2><span>{settings.requirements.filter((item) => item.mandatory).length} mandatory</span></div>{settings.requirements.map((requirement, index) => <div className="requirement-row" key={requirement.id}><label className="toggle-label"><input type="checkbox" checked={requirement.enabled} onChange={(event) => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, enabled: event.target.checked } : item) })} /><span>{requirement.label}</span></label><button className={`pill ${requirement.mandatory ? 'danger' : 'warning'}`} onClick={() => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, mandatory: !item.mandatory } : item) })}>{requirement.mandatory ? 'Mandatory' : 'Preferred'}</button></div>)}</div>
+      <div className="panel requirement-panel"><div className="panel-title"><h2>Purchasing requirements</h2><span>{settings.requirements.filter((item) => item.mandatory).length} mandatory</span></div>
+        {settings.requirements.map((requirement, index) => <div className="requirement-editor" key={requirement.id}>
+          <label className="toggle-label"><input type="checkbox" checked={requirement.enabled} onChange={(event) => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, enabled: event.target.checked } : item) })} /><span>Enabled</span></label>
+          <Field label="Requirement"><input value={requirement.label} onChange={(event) => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, label: event.target.value } : item) })} /></Field>
+          <Field label="Field"><select value={requirement.field} onChange={(event) => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, field: event.target.value as typeof requirement.field } : item) })}>{['price', 'mileage', 'displacement', 'drivetrain', 'engine', 'fuel'].map((item) => <option key={item}>{item}</option>)}</select></Field>
+          <Field label="Operator"><select value={requirement.operator} onChange={(event) => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, operator: event.target.value as typeof requirement.operator } : item) })}>{['<=', '>=', 'includes', 'excludes'].map((item) => <option key={item}>{item}</option>)}</select></Field>
+          <Field label="Value"><input value={requirement.value} onChange={(event) => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, value: ['<=', '>='].includes(item.operator) ? Number(event.target.value) : event.target.value } : item) })} /></Field>
+          <button className={`pill ${requirement.mandatory ? 'danger' : 'warning'}`} onClick={() => setSettings({ ...settings, requirements: settings.requirements.map((item, i) => i === index ? { ...item, mandatory: !item.mandatory } : item) })}>{requirement.mandatory ? 'Mandatory' : 'Preferred'}</button>
+        </div>)}
+        <button className="button secondary" onClick={() => setSettings({ ...settings, requirements: [...settings.requirements, { id: uid(), label: 'New purchasing requirement', field: 'price', operator: '<=', value: 30000, enabled: true, mandatory: false }] })}><Plus size={16} />Add requirement</button>
+      </div>
       <div className="panel"><h2>Import, export & backup</h2><div className="data-actions">
         <label className="button"><Upload size={17} />Import research XLSX<input hidden type="file" accept=".xlsx" onChange={(event) => void importFile(event.target.files?.[0])} /></label>
         <button className="button secondary" onClick={() => void exportData()}><Download size={17} />Export complete JSON</button>

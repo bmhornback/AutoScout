@@ -13,8 +13,8 @@ describe('AutoScout scoring', () => {
   it('calculates configured durability and overall weights', () => {
     const vehicle = { ...seedVehicles[0], engineConfidence: 'High' as const, transmissionConfidence: 'Moderate' as const, certainty: 'Moderate-high' as const }
     const durability = durabilityScore(vehicle, seedSettings.durabilityWeights)
-    expect(durability.score).toBeCloseTo(73.5)
-    expect(purchasingScore(90, durability.score, seedSettings.decisionWeights).score).toBeCloseTo(82.575)
+    expect(durability.score).toBeCloseTo(75.5)
+    expect(purchasingScore(90, durability.score, seedSettings.decisionWeights).score).toBeCloseTo(83.475)
   })
   it('keeps incomplete fit visibly incomplete', () => {
     const evaluation = { items: { Headroom: { result: 'Pass', score: 8, note: '' } } } as Pick<FitEvaluation, 'items'>

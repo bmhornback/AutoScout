@@ -56,7 +56,7 @@ export function previewRows(sheets: string[], sheet: string, rows: SheetData): I
     }
     const raw = {
       id: id(), manufacturer, model, years: String(get('years') ?? ''), generation: '', trims: '',
-      engine: String(get('engine') ?? 'Unknown'), displacement: number('displacement'),
+      engine: String(get('engine') ?? 'Unknown'), fuelType: 'Unknown', fuelGrade: 'Unknown', hybridStatus: 'Unknown', displacement: number('displacement'),
       transmission: String(get('transmission') ?? 'Unknown'), drivetrain: String(get('drivetrain') ?? 'Unknown'),
       mpg: number('mpg'), cargo: number('cargo'), groundClearance: null, price: number('price'), mileage: number('mileage'),
       status: ['Primary', 'Reserve', 'Optional', 'Watchlist', 'Finalist', 'Eliminated', 'Purchased', 'Archived'].includes(String(get('status'))) ? String(get('status')) : 'Optional',

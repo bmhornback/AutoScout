@@ -8,7 +8,9 @@ export type Confidence = 'Very high' | 'High' | 'Moderate-high' | 'Moderate' | '
 export const vehicleSchema = z.object({
   id: z.string(), manufacturer: z.string().min(1), model: z.string().min(1),
   generation: z.string().default(''), years: z.string().default(''), trims: z.string().default(''),
-  engine: z.string().default('Unknown'), displacement: z.number().nonnegative().nullable(),
+  engine: z.string().default('Unknown'), fuelType: z.string().default('Conventional gasoline'),
+  fuelGrade: z.string().default('Regular 87 octane'), hybridStatus: z.enum(['Non-hybrid', 'Hybrid', 'Plug-in hybrid', 'Mild hybrid', 'Unknown']).default('Unknown'),
+  displacement: z.number().nonnegative().nullable(),
   transmission: z.string().default('Unknown'), drivetrain: z.string().default('Unknown'),
   mpg: z.number().nonnegative().nullable(), cargo: z.number().nonnegative().nullable(),
   groundClearance: z.number().nonnegative().nullable(), price: z.number().nonnegative().nullable(),
