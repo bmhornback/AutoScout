@@ -27,4 +27,4 @@ Numeric facts are nullable, text research defaults may be `Unknown`, and unanswe
 
 ## Backup
 
-Version 1 JSON includes all records except photographs. Photos remain local in this MVP; a future schema must encode blobs and verify restore limits before including them.
+Version 1 JSON includes application records and photographs. Photographs are encoded as data URLs in the export and restored as compressed IndexedDB blobs. Backups can be large and should be stored outside the public repository.

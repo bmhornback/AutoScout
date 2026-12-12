@@ -191,9 +191,9 @@ function Shortlist(p: SharedProps & { compareIds: string[]; setCompareIds: (ids:
 
 function blankVehicle(): Vehicle {
   return { id: uid(), manufacturer: '', model: '', generation: '', years: '', trims: '', engine: 'Unknown', fuelType: 'Conventional gasoline', fuelGrade: 'Regular 87 octane', hybridStatus: 'Non-hybrid', displacement: null,
-    transmission: 'Unknown', drivetrain: 'Unknown', mpg: null, cargo: null, groundClearance: null, price: null, mileage: null,
+    targetTrim: '', transmission: 'Unknown', drivetrain: 'Unknown', mpg: null, legroom: null, headroom: null, cargo: null, groundClearance: null, price: null, targetLow: null, targetHigh: null, mileage: null,
     status: 'Optional', engineConfidence: 'Unknown', transmissionConfidence: 'Unknown', certainty: 'Unknown', estimatedFit: null,
-    reliabilityNotes: 'Unknown', concerns: 'Unknown', inspectionNotes: '', sources: '', notes: '', eliminationReason: '',
+    reportedDurability: null, reliabilityNotes: 'Unknown', concerns: 'Unknown', inspectionNotes: '', sources: '', notes: '', eliminationReason: '',
     lastVerified: null, createdAt: now(), updatedAt: now() }
 }
 
@@ -210,6 +210,7 @@ function VehicleEditor({ vehicle, onClose, notify }: { vehicle: Vehicle; onClose
     <Field label="Model"><input value={form.model} onChange={(event) => setForm({ ...form, model: event.target.value })} required /></Field>
     <Field label="Generation"><input value={form.generation} onChange={(event) => setForm({ ...form, generation: event.target.value })} /></Field>
     <Field label="Target model years"><input value={form.years} onChange={(event) => setForm({ ...form, years: event.target.value })} /></Field>
+    <Field label="Target trim"><input value={form.targetTrim} onChange={(event) => setForm({ ...form, targetTrim: event.target.value })} /></Field>
     <Field label="Engine"><input value={form.engine} onChange={(event) => setForm({ ...form, engine: event.target.value })} /></Field>
     <Field label="Fuel type"><input value={form.fuelType} onChange={(event) => setForm({ ...form, fuelType: event.target.value })} /></Field>
     <Field label="Fuel grade"><input value={form.fuelGrade} onChange={(event) => setForm({ ...form, fuelGrade: event.target.value })} /></Field>
@@ -218,12 +219,19 @@ function VehicleEditor({ vehicle, onClose, notify }: { vehicle: Vehicle; onClose
     <Field label="Transmission"><input value={form.transmission} onChange={(event) => setForm({ ...form, transmission: event.target.value })} /></Field>
     <Field label="Drivetrain"><input value={form.drivetrain} onChange={(event) => setForm({ ...form, drivetrain: event.target.value })} /></Field>
     <Field label="Combined MPG"><input type="number" value={form.mpg ?? ''} onChange={(event) => setForm({ ...form, mpg: number(event.target.value) })} /></Field>
+    <Field label="Legroom (in)"><input type="number" step="0.1" value={form.legroom ?? ''} onChange={(event) => setForm({ ...form, legroom: number(event.target.value) })} /></Field>
+    <Field label="Headroom (in)"><input type="number" step="0.1" value={form.headroom ?? ''} onChange={(event) => setForm({ ...form, headroom: number(event.target.value) })} /></Field>
     <Field label="Cargo capacity"><input type="number" value={form.cargo ?? ''} onChange={(event) => setForm({ ...form, cargo: number(event.target.value) })} /></Field>
+    <Field label="Ground clearance (in)"><input type="number" step="0.1" value={form.groundClearance ?? ''} onChange={(event) => setForm({ ...form, groundClearance: number(event.target.value) })} /></Field>
+    <Field label="Target low price"><input type="number" value={form.targetLow ?? ''} onChange={(event) => setForm({ ...form, targetLow: number(event.target.value) })} /></Field>
+    <Field label="Target high price"><input type="number" value={form.targetHigh ?? ''} onChange={(event) => setForm({ ...form, targetHigh: number(event.target.value) })} /></Field>
     <Field label="Purchase price"><input type="number" value={form.price ?? ''} onChange={(event) => setForm({ ...form, price: number(event.target.value) })} /></Field>
     <Field label="Starting mileage"><input type="number" value={form.mileage ?? ''} onChange={(event) => setForm({ ...form, mileage: number(event.target.value) })} /></Field>
     <Field label="Candidate status"><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as CandidateStatus })}>{candidateStatuses.map((item) => <option key={item}>{item}</option>)}</select></Field>
     <Field label="Estimated fit (1–10; research only)"><input type="number" min="1" max="10" step="0.1" value={form.estimatedFit ?? ''} onChange={(event) => setForm({ ...form, estimatedFit: number(event.target.value) })} /></Field>
-    {(['engineConfidence', 'transmissionConfidence', 'certainty'] as const).map((field) => <Field label={field.replace(/([A-Z])/g, ' $1')} key={field}><select value={form[field]} onChange={(event) => setForm({ ...form, [field]: event.target.value })}>{['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>)}
+    <Field label="Engine confidence"><select value={form.engineConfidence} onChange={(event) => setForm({ ...form, engineConfidence: event.target.value as Vehicle['engineConfidence'], reportedDurability: null })}>{['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>
+    <Field label="Transmission confidence"><select value={form.transmissionConfidence} onChange={(event) => setForm({ ...form, transmissionConfidence: event.target.value as Vehicle['transmissionConfidence'], reportedDurability: null })}>{['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>
+    <Field label="Long-term certainty"><select value={form.certainty} onChange={(event) => setForm({ ...form, certainty: event.target.value as Vehicle['certainty'], reportedDurability: null })}>{['Low', 'Low-moderate', 'Moderate', 'Moderate-high', 'High', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>
     <Field label="Reliability strengths and notes" wide><textarea value={form.reliabilityNotes} onChange={(event) => setForm({ ...form, reliabilityNotes: event.target.value })} /></Field>
     <Field label="Known concerns" wide><textarea value={form.concerns} onChange={(event) => setForm({ ...form, concerns: event.target.value })} /></Field>
     <Field label="Inspection recommendations" wide><textarea value={form.inspectionNotes} onChange={(event) => setForm({ ...form, inspectionNotes: event.target.value })} /></Field>

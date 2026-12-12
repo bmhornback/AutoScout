@@ -1,8 +1,11 @@
-import type { Confidence, FitEvaluation, FitItem, Requirement, Settings, Vehicle } from './models'
+import type { Confidence, FitEvaluation, FitItem, Requirement, Settings, Uncertainty, Vehicle } from './models'
 
 export const confidenceScores: Record<Confidence, number | null> = {
-  'Very high': 95, High: 85, 'Moderate-high': 75, Moderate: 65,
-  'Moderate-low': 50, Low: 35, 'Very low': 20, Unknown: null,
+  'Very high': 10, High: 9, 'Moderate-high': 7.5, Moderate: 6.5,
+  'Moderate-low': 5, Low: 4, 'Very low': 2, Unknown: null,
+}
+export const uncertaintyToCertaintyScores: Record<Uncertainty, number | null> = {
+  Low: 10, 'Low-moderate': 8.5, Moderate: 7.5, 'Moderate-high': 6, High: 4, Unknown: null,
 }
 export function weightedAverage(items: Array<{ score: number | null; weight: number }>) {
   const answered = items.filter((item): item is { score: number; weight: number } => item.score !== null)
@@ -13,10 +16,13 @@ export function weightedAverage(items: Array<{ score: number | null; weight: num
   return { score, completeness: totalWeight ? answeredWeight / totalWeight : 0 }
 }
 export function durabilityScore(vehicle: Vehicle, weights: Settings['durabilityWeights']) {
+  if (vehicle.reportedDurability !== null && weights.engine === 45 && weights.transmission === 40 && weights.certainty === 15) {
+    return { score: vehicle.reportedDurability, completeness: 1 }
+  }
   return weightedAverage([
     { score: confidenceScores[vehicle.engineConfidence], weight: weights.engine },
     { score: confidenceScores[vehicle.transmissionConfidence], weight: weights.transmission },
-    { score: confidenceScores[vehicle.certainty], weight: weights.certainty },
+    { score: uncertaintyToCertaintyScores[vehicle.certainty], weight: weights.certainty },
   ])
 }
 const categoryGroups: Record<string, string[]> = {
@@ -45,7 +51,7 @@ export function validateWeights(weights: Record<string, number>) {
   return values.length > 0 && values.every((value) => value >= 0) && Math.abs(values.reduce((sum, value) => sum + value, 0) - 100) < 0.001
 }
 export function purchasingScore(fit: number | null, durability: number | null, weights: Settings['decisionWeights']) {
-  return weightedAverage([{ score: fit, weight: weights.fit }, { score: durability, weight: weights.durability }])
+  return weightedAverage([{ score: fit, weight: weights.fit }, { score: durability === null ? null : durability * 10, weight: weights.durability }])
 }
 export type RequirementResult = { outcome: 'Meets requirement' | 'Does not meet requirement' | 'Unknown' | 'Approved exception' | 'Not applicable'; reason: string; requirement: Requirement }
 export function evaluateRequirements(vehicle: Vehicle, requirements: Requirement[]): RequirementResult[] {

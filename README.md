@@ -16,7 +16,7 @@ All user-created VINs, contacts, notes, photographs, and backups remain in the b
 - XLSX research import with preview, CSV/XLSX research export, and versioned JSON backup/restore
 - Offline application shell, local persistence, and mobile installation
 
-The repository did not include the referenced workbook or dealership guide. The initial shortlist is therefore clearly labeled illustrative, and all unverified specifications and reliability assessments remain `Unknown`.
+The supplied `SUV_Dealership_Shortlist_Powertrain_Scoring.xlsx` workbook is used as the authoritative shortlist seed. The target values are qualitative research estimates and remain explicitly provisional; unknown values are not invented.
 
 ## Development
 

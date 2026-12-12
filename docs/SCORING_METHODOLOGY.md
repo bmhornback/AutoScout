@@ -18,16 +18,27 @@ Initial weights are engine confidence 45%, transmission confidence 40%, and mech
 
 | Level | Score |
 | --- | ---: |
-| Very high | 95 |
-| High | 85 |
-| Moderate-high | 75 |
-| Moderate | 65 |
-| Moderate-low | 50 |
-| Low | 35 |
-| Very low | 20 |
+| Very high | 10 |
+| High | 9 |
+| Moderate-high | 7.5 |
+| Moderate | 6.5 |
+| Moderate-low | 5 |
+| Low | 4 |
+| Very low | 2 |
 | Unknown | no score |
 
-Uncertainty is represented as a certainty confidence, so higher uncertainty cannot increase durability. The actual workbook mappings could not be verified because the workbook was not supplied.
+Uncertainty is converted to mechanical certainty:
+
+| Uncertainty | Certainty /10 |
+| --- | ---: |
+| Low | 10 |
+| Low-moderate | 8.5 |
+| Moderate | 7.5 |
+| Moderate-high | 6 |
+| High | 4 |
+| Unknown | no score |
+
+Uncertainty is represented as mechanical certainty: low uncertainty becomes high certainty, and high uncertainty becomes low certainty. The mapping is configurable in code and must be editable in Settings in a future revision. The original workbook was not supplied in this workspace, so its exact numeric mapping should be confirmed by importing that workbook.
 
 ## Driver fit
 

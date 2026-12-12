@@ -23,4 +23,4 @@ CSV cells beginning with `=`, `+`, `@`, or `-` are prefixed with an apostrophe t
 
 Select a JSON backup and choose replace or merge. Unsupported schema versions are rejected. Restore validates platform schemas; retain the original backup until the restored records have been reviewed.
 
-The MVP backup includes photos' metadata model in IndexedDB but does not yet bundle image blobs. Back up photos separately or wait for the version 2 backup enhancement.
+Complete JSON backups include compressed photo blobs encoded as data URLs, along with photo category and vehicle association metadata. Restore validates the backup schema and converts photo data back to IndexedDB blobs.

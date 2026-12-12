@@ -4,20 +4,24 @@ export const candidateStatuses = ['Primary', 'Reserve', 'Optional', 'Watchlist',
 export type CandidateStatus = (typeof candidateStatuses)[number]
 export type FitResult = 'Pass' | 'Marginal' | 'Fail' | 'Not evaluated'
 export type Confidence = 'Very high' | 'High' | 'Moderate-high' | 'Moderate' | 'Moderate-low' | 'Low' | 'Very low' | 'Unknown'
+export type Uncertainty = 'Low' | 'Low-moderate' | 'Moderate' | 'Moderate-high' | 'High' | 'Unknown'
 
 export const vehicleSchema = z.object({
   id: z.string(), manufacturer: z.string().min(1), model: z.string().min(1),
-  generation: z.string().default(''), years: z.string().default(''), trims: z.string().default(''),
+  generation: z.string().default(''), years: z.string().default(''), trims: z.string().default(''), targetTrim: z.string().default(''),
   engine: z.string().default('Unknown'), fuelType: z.string().default('Conventional gasoline'),
   fuelGrade: z.string().default('Regular 87 octane'), hybridStatus: z.enum(['Non-hybrid', 'Hybrid', 'Plug-in hybrid', 'Mild hybrid', 'Unknown']).default('Unknown'),
   displacement: z.number().nonnegative().nullable(),
   transmission: z.string().default('Unknown'), drivetrain: z.string().default('Unknown'),
-  mpg: z.number().nonnegative().nullable(), cargo: z.number().nonnegative().nullable(),
+  mpg: z.number().nonnegative().nullable(), legroom: z.number().nonnegative().nullable(), headroom: z.number().nonnegative().nullable(),
+  cargo: z.number().nonnegative().nullable(),
   groundClearance: z.number().nonnegative().nullable(), price: z.number().nonnegative().nullable(),
+  targetLow: z.number().nonnegative().nullable().default(null), targetHigh: z.number().nonnegative().nullable().default(null),
   mileage: z.number().nonnegative().nullable(), status: z.enum(candidateStatuses),
   engineConfidence: z.enum(['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown']),
   transmissionConfidence: z.enum(['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown']),
-  certainty: z.enum(['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown']),
+  certainty: z.enum(['Low', 'Low-moderate', 'Moderate', 'Moderate-high', 'High', 'Unknown']),
+  reportedDurability: z.number().min(0).max(10).nullable().default(null),
   estimatedFit: z.number().min(1).max(10).nullable(),
   reliabilityNotes: z.string().default('Unknown'), concerns: z.string().default('Unknown'),
   inspectionNotes: z.string().default(''), sources: z.string().default(''), notes: z.string().default(''),
@@ -88,8 +92,17 @@ export interface Settings {
   fuelPrice: number; annualMiles: number; ownershipYears: number; interestRate: number
   theme: 'system' | 'light' | 'dark'; schemaVersion: number
 }
+export interface PhotoBackup {
+  id: string
+  individualVehicleId: string
+  category: string
+  name: string
+  mimeType: string
+  dataUrl: string
+  createdAt: string
+}
 export interface BackupPayload {
   schemaVersion: number; exportedAt: string; vehicles: Vehicle[]; individualVehicles: IndividualVehicle[]
   evaluations: FitEvaluation[]; testDrives: TestDrive[]; dealerships: Dealership[]
-  visits: DealershipVisit[]; settings: Settings[]
+  visits: DealershipVisit[]; settings: Settings[]; photos?: PhotoBackup[]
 }
