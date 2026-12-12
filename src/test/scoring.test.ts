@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { seedSettings, seedVehicles } from '../database/seed'
+import { durabilityScore, fitScore, mandatoryFailure, ownershipCost, purchasingScore, validateWeights, weightedAverage } from '../domain/scoring'
+import { vinSchema, type FitEvaluation } from '../domain/models'
+
+describe('AutoScout scoring', () => {
+  it('excludes unanswered values from weighted averages and reports completeness', () => {
+    expect(weightedAverage([{ score: 80, weight: 60 }, { score: null, weight: 40 }])).toEqual({ score: 80, completeness: .6 })
+  })
+  it('does not score unknown durability as passing', () => {
+    expect(durabilityScore(seedVehicles[0], seedSettings.durabilityWeights)).toEqual({ score: null, completeness: 0 })
+  })
+  it('calculates configured durability and overall weights', () => {
+    const vehicle = { ...seedVehicles[0], engineConfidence: 'High' as const, transmissionConfidence: 'Moderate' as const, certainty: 'Moderate-high' as const }
+    const durability = durabilityScore(vehicle, seedSettings.durabilityWeights)
+    expect(durability.score).toBeCloseTo(73.5)
+    expect(purchasingScore(90, durability.score, seedSettings.decisionWeights).score).toBeCloseTo(82.575)
+  })
+  it('keeps incomplete fit visibly incomplete', () => {
+    const evaluation = { items: { Headroom: { result: 'Pass', score: 8, note: '' } } } as Pick<FitEvaluation, 'items'>
+    const score = fitScore(evaluation, seedSettings.driverFitWeights)
+    expect(score).toEqual({ score: 80, completeness: .15 })
+  })
+  it('validates weights total 100 percent', () => {
+    expect(validateWeights(seedSettings.driverFitWeights)).toBe(true)
+    expect(validateWeights({ a: 90, b: 9 })).toBe(false)
+  })
+  it('does not allow unknown mandatory requirements to pass', () => {
+    expect(mandatoryFailure(seedVehicles[0], seedSettings.requirements)).toBe(true)
+  })
+  it('calculates ownership fuel and loan without adding principal twice', () => {
+    const result = ownershipCost({ annualMiles: 30000, mpg: 30, fuelPrice: 4.5, years: 1, price: 30000, downPayment: 3000, interestRate: 0, loanYears: 5 })
+    expect(result.annualFuel).toBe(4500)
+    expect(result.monthlyLoan).toBe(450)
+    expect(result.loanInterest).toBe(0)
+    expect(result.cashOutlay).toBe(34500)
+  })
+})
+describe('VIN validation', () => {
+  it('accepts a syntactically valid 17 character VIN and rejects prohibited characters', () => {
+    expect(vinSchema.safeParse('1HGCM82633A004352').success).toBe(true)
+    expect(vinSchema.safeParse('1HGCIO2633A004352').success).toBe(false)
+    expect(vinSchema.safeParse('SHORT').success).toBe(false)
+  })
+})
