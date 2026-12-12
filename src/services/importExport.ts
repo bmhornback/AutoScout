@@ -1,7 +1,7 @@
 import readXlsxFile, { type SheetData } from 'read-excel-file/browser'
 import writeXlsxFile from 'write-excel-file/browser'
 import type { BackupPayload, Vehicle } from '../domain/models'
-import { vehicleSchema } from '../domain/models'
+import { individualVehicleSchema, vehicleSchema } from '../domain/models'
 
 const id = () => crypto.randomUUID()
 export interface ImportPreview {
@@ -136,5 +136,6 @@ export function parseBackup(text: string): BackupPayload {
   const data = JSON.parse(text) as BackupPayload
   if (!data || data.schemaVersion !== 1 || !Array.isArray(data.vehicles) || !Array.isArray(data.individualVehicles)) throw new Error('Invalid AutoScout backup.')
   data.vehicles = data.vehicles.map((vehicle) => vehicleSchema.parse(vehicle))
+  data.individualVehicles = data.individualVehicles.map((vehicle) => individualVehicleSchema.parse(vehicle))
   return data
 }

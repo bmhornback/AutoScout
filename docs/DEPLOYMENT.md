@@ -13,6 +13,8 @@ Vite's `base` is `/AutoScout/`. If the repository is renamed, update `vite.confi
 
 The service worker uses network-first caching and deletes old AutoScout caches on activation. IndexedDB is separate from the web cache and is not deleted during updates. A schema upgrade must use a new Dexie version and explicit migration.
 
+The current database schema is version 2. It adds no indexed fields; its migration only initializes empty platform-comfort and salesperson-questionnaire objects on records created by version 1.
+
 ## Installation
 
 - **Android/Chrome**: open the published site, use the browser menu, and choose **Install app** or **Add to Home screen**.

@@ -10,6 +10,27 @@ export const platformComfortCategories = [
   'Shoulder and hip room', 'Visibility', 'Entry and exit', 'Ride comfort',
 ] as const
 export type PlatformComfortCategory = (typeof platformComfortCategories)[number]
+export const salespersonQuestions = [
+  { id: 'original-powertrain', question: 'Is this the original engine and transmission?', importance: 'Critical' },
+  { id: 'clean-title', question: 'Is the title clean?', importance: 'Critical' },
+  { id: 'vehicle-history', question: 'Can I obtain the CARFAX or AutoCheck report?', importance: 'Critical' },
+  { id: 'maintenance-records', question: 'Are maintenance records available?', importance: 'Critical' },
+  { id: 'out-the-door', question: 'What is the actual out-the-door price?', importance: 'Critical' },
+  { id: 'dealer-addons', question: 'Are there mandatory dealership add-ons?', importance: 'High' },
+  { id: 'cpo', question: 'Is it manufacturer-certified pre-owned?', importance: 'High' },
+  { id: 'factory-warranty', question: 'What factory warranty remains?', importance: 'High' },
+  { id: 'major-repairs', question: 'Has the vehicle undergone any major repairs?', importance: 'High' },
+  { id: 'prior-use', question: 'Was it a rental, fleet, or personal vehicle?', importance: 'High' },
+  { id: 'recalls', question: 'Are all applicable recalls completed?', importance: 'High' },
+  { id: 'inventory-time', question: 'How long has it been in inventory?', importance: 'Useful' },
+  { id: 'keys', question: 'Are both original keys included?', importance: 'Useful' },
+  { id: 'independent-inspection', question: 'Can I arrange an independent inspection?', importance: 'Critical before purchase' },
+] as const
+export type SalespersonQuestionId = (typeof salespersonQuestions)[number]['id']
+const salespersonResponseSchema = z.object({
+  answer: z.enum(['Not asked', 'Yes', 'No', 'Unknown']).default('Not asked'),
+  notes: z.string().default(''),
+})
 const platformComfortItemSchema = z.object({
   score: z.number().min(1).max(10).nullable().default(null),
   notes: z.string().default(''),
@@ -54,6 +75,7 @@ export const individualVehicleSchema = z.object({
   accidentHistory: z.string().default('Unknown'), titleStatus: z.string().default('Unknown'),
   owners: z.number().int().nonnegative().nullable(), maintenanceHistory: z.string().default(''),
   inspectionStatus: z.string().default('Not inspected'), notes: z.string().default(''),
+  salespersonResponses: z.record(z.string(), salespersonResponseSchema).default({}),
   evaluationStatus: z.enum(['New', 'Fit complete', 'Test driven', 'Qualified', 'Eliminated']).default('New'),
   purchaseStatus: z.enum(['Researching', 'Negotiating', 'Purchased', 'Passed']).default('Researching'),
   createdAt: z.string(), updatedAt: z.string(),

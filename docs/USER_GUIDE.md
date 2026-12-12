@@ -32,3 +32,7 @@ An unanswered category remains unknown and is excluded from the weighted result.
 ## Shortlist order
 
 The shortlist starts with the highest overall purchasing rating. Each newly added or imported platform is scored with the same driver-fit and durability weights as existing platforms once its inputs are entered. Unknown and partial research remains explicitly incomplete.
+
+## Salesperson questionnaire
+
+Open **Vehicles → Edit** for the specific listing or VIN and expand **Salesperson questionnaire**. Record `Yes`, `No`, `Unknown`, or `Not asked`, with the salesperson's exact answer and any promised document or follow-up in the evidence field. The list distinguishes critical, high, useful, and critical-before-purchase questions. A reported “yes” is not proof until the supporting document is provided or verified.

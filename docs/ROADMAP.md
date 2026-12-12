@@ -6,6 +6,8 @@ Mobile shell, shortlist, VIN records, quick/detailed fit, test drives, durabilit
 
 The shortlist now defaults to descending overall rating. Platform research includes weighted tall-driver comfort categories with evidence notes and completeness, and all subsequently added or imported platforms use the same automatic scoring path.
 
+Each VIN-specific record now includes a 14-question salesperson questionnaire with importance, answer state, evidence notes, completion progress, and migration-safe backup support.
+
 ## Near term
 
 - Add authoritative workbook fixtures and exact workbook scoring mappings.

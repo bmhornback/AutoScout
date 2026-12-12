@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedSettings, seedVehicles } from '../database/seed'
 import { durabilityScore, fitScore, mandatoryFailure, ownershipCost, platformFitScore, purchasingScore, validateWeights, weightedAverage } from '../domain/scoring'
-import { vehicleSchema, vinSchema, type FitEvaluation } from '../domain/models'
+import { individualVehicleSchema, vehicleSchema, vinSchema, type FitEvaluation } from '../domain/models'
 
 describe('AutoScout scoring', () => {
   it('excludes unanswered values from weighted averages and reports completeness', () => {
@@ -65,5 +65,16 @@ describe('VIN validation', () => {
     expect(vinSchema.safeParse('1HGCM82633A004352').success).toBe(true)
     expect(vinSchema.safeParse('1HGCIO2633A004352').success).toBe(false)
     expect(vinSchema.safeParse('SHORT').success).toBe(false)
+  })
+})
+
+describe('individual vehicle validation', () => {
+  it('adds an unanswered salesperson questionnaire to older records', () => {
+    const parsed = individualVehicleSchema.parse({
+      id: 'vehicle-1', platformId: 'platform-1', year: 2023, mileage: null,
+      advertisedPrice: null, negotiatedPrice: null, outTheDoorPrice: null, owners: null,
+      createdAt: '2026-01-01', updatedAt: '2026-01-01',
+    })
+    expect(parsed.salespersonResponses).toEqual({})
   })
 })

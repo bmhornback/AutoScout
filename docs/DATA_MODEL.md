@@ -3,7 +3,7 @@
 ## Entities
 
 - **Vehicle**: research for a platform and distinct powertrain configuration, including optional tall-driver comfort scores and evidence by fit category.
-- **IndividualVehicle**: one VIN-specific example associated with a platform by stable internal ID.
+- **IndividualVehicle**: one VIN-specific example associated with a platform by stable internal ID, including per-listing salesperson answers and evidence notes.
 - **FitEvaluation**: quick or comprehensive categorical assessment and optional 1–10 scores.
 - **TestDrive**: repeatable observations for an individual vehicle.
 - **Dealership** and **DealershipVisit**: local contact records and visit history.
@@ -28,3 +28,5 @@ Numeric facts are nullable, text research defaults may be `Unknown`, and unanswe
 ## Backup
 
 Version 1 JSON includes application records and photographs. Photographs are encoded as data URLs in the export and restored as compressed IndexedDB blobs. Backups can be large and should be stored outside the public repository.
+
+IndexedDB schema version 2 preserves all existing records and only fills empty defaults for platform comfort and salesperson responses. Existing version 1 JSON backups remain importable because the same nested values default safely during validation.

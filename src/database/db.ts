@@ -20,6 +20,20 @@ class AutoScoutDatabase extends Dexie {
       dealerships: 'id, name', visits: 'id, dealershipId, date',
       photos: 'id, individualVehicleId, category', settings: 'id',
     })
+    this.version(2).stores({
+      vehicles: 'id, manufacturer, model, status, updatedAt',
+      individualVehicles: 'id, platformId, vin, dealershipId, evaluationStatus',
+      evaluations: 'id, individualVehicleId, date', testDrives: 'id, individualVehicleId, date',
+      dealerships: 'id, name', visits: 'id, dealershipId, date',
+      photos: 'id, individualVehicleId, category', settings: 'id',
+    }).upgrade((transaction) => Promise.all([
+      transaction.table<Vehicle>('vehicles').toCollection().modify((vehicle) => {
+        vehicle.platformComfort ??= {}
+      }),
+      transaction.table<IndividualVehicle>('individualVehicles').toCollection().modify((vehicle) => {
+        vehicle.salespersonResponses ??= {}
+      }),
+    ]))
     this.on('populate', () => {
       void this.vehicles.bulkAdd(seedVehicles)
       void this.settings.add(seedSettings)

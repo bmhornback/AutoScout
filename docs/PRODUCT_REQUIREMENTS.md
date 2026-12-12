@@ -11,6 +11,7 @@ AutoScout supports a research-to-purchase workflow for a tall driver with a long
 5. Make driver-fit failure a mandatory gate unless an explicit documented override is recorded.
 6. Keep scores qualitative and explain their inputs and completeness.
 7. Support mobile quick fit, detailed fit, and separate repeatable test drives.
+   - Keep a per-VIN salesperson questionnaire for provenance, title, price, warranty, recalls, maintenance, prior use, keys, and independent inspection.
    - Compare platform-level tall-driver comfort before a specific VIN is available, including headroom, knee clearance, seat travel/support, steering reach, visibility, entry/exit, and ride comfort.
 8. Store records and photographs locally; provide explicit backup and restore.
 9. Work offline after installation and after the first successful load.

@@ -9,8 +9,8 @@ import type { LucideIcon } from 'lucide-react'
 import { db } from './database/db'
 import { seedSettings } from './database/seed'
 import {
-  candidateStatuses, fitCategories, platformComfortCategories, vinSchema, type CandidateStatus, type Dealership, type FitEvaluation,
-  type FitItem, type FitResult, type IndividualVehicle, type PlatformComfortCategory, type TestDrive, type Vehicle,
+  candidateStatuses, fitCategories, platformComfortCategories, salespersonQuestions, vinSchema, type CandidateStatus, type Dealership, type FitEvaluation,
+  type FitItem, type FitResult, type IndividualVehicle, type PlatformComfortCategory, type SalespersonQuestionId, type TestDrive, type Vehicle,
 } from './domain/models'
 import {
   durabilityScore, evaluateRequirements, fitFailed, fitScore, mandatoryFailure, ownershipCost,
@@ -272,9 +272,11 @@ function Vehicles(p: SharedProps) {
     {filtered.length === 0 ? <Empty label="No individual vehicles recorded" action={() => setEditor(blankIndividual(p.vehicles[0]?.id ?? ''))} /> :
       <div className="list-cards">{filtered.map((vehicle) => {
         const platform = p.vehicles.find((item) => item.id === vehicle.platformId)
+        const asked = Object.values(vehicle.salespersonResponses ?? {}).filter((item) => item.answer !== 'Not asked').length
         return <article className="panel individual-card" key={vehicle.id}><div className="card-top"><span className={`status ${vehicle.evaluationStatus === 'Eliminated' ? 'danger' : ''}`}>{vehicle.evaluationStatus}</span><button className="text-button" onClick={() => setEditor(vehicle)}>Edit</button></div>
           <h2>{vehicle.year} {platform?.manufacturer} {platform?.model}</h2><code className="vin">{vehicle.vin || 'VIN not yet available'}</code>
           <div className="spec-row"><span><small>Odometer</small><b>{vehicle.mileage?.toLocaleString() ?? 'Unknown'}</b></span><span><small>Advertised</small><b>{money(vehicle.advertisedPrice)}</b></span><span><small>Dealership</small><b>{p.dealerships.find((dealer) => dealer.id === vehicle.dealershipId)?.name ?? 'Unknown'}</b></span></div>
+          <p className="question-progress"><ShieldCheck size={15} />Salesperson questions: {asked}/{salespersonQuestions.length} asked or answered</p>
           <div className="external-links">{vehicle.listingUrl && <a href={vehicle.listingUrl} target="_blank" rel="noreferrer">Original listing</a>}{vehicle.vin && <a href={`https://www.nhtsa.gov/recalls#vehicle`} target="_blank" rel="noreferrer">NHTSA recalls</a>}{vehicle.vin && <a href={`https://vpic.nhtsa.dot.gov/decoder/` } target="_blank" rel="noreferrer">Manual VIN decode</a>}</div>
         </article>
       })}</div>}
@@ -286,12 +288,16 @@ function blankIndividual(platformId: string): IndividualVehicle {
   return { id: uid(), platformId, vin: '', year: new Date().getFullYear(), trim: '', mileage: null, advertisedPrice: null,
     negotiatedPrice: null, outTheDoorPrice: null, dealershipId: '', listingUrl: '', stockNumber: '', exteriorColor: '',
     interiorColor: '', availability: 'Unknown', historyStatus: 'Not checked', accidentHistory: 'Unknown', titleStatus: 'Unknown',
-    owners: null, maintenanceHistory: '', inspectionStatus: 'Not inspected', notes: '', evaluationStatus: 'New',
+    owners: null, maintenanceHistory: '', inspectionStatus: 'Not inspected', notes: '', salespersonResponses: {}, evaluationStatus: 'New',
     purchaseStatus: 'Researching', createdAt: now(), updatedAt: now() }
 }
 function IndividualEditor({ record, platforms, dealerships, records, close, notify }: { record: IndividualVehicle; platforms: Vehicle[]; dealerships: Dealership[]; records: IndividualVehicle[]; close: () => void; notify: (text: string) => void }) {
   const [form, setForm] = useState(record)
   const num = (value: string) => value === '' ? null : Number(value)
+  const updateQuestion = (id: SalespersonQuestionId, field: 'answer' | 'notes', value: string) => {
+    const current = form.salespersonResponses?.[id] ?? { answer: 'Not asked' as const, notes: '' }
+    setForm({ ...form, salespersonResponses: { ...form.salespersonResponses, [id]: { ...current, [field]: value } } })
+  }
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     if (form.vin && !vinSchema.safeParse(form.vin).success) { notify('VIN must contain exactly 17 valid characters.'); return }
@@ -319,6 +325,18 @@ function IndividualEditor({ record, platforms, dealerships, records, close, noti
     <Field label="Inspection status"><input value={form.inspectionStatus} onChange={(event) => setForm({ ...form, inspectionStatus: event.target.value })} /></Field>
     <Field label="Evaluation status"><select value={form.evaluationStatus} onChange={(event) => setForm({ ...form, evaluationStatus: event.target.value as IndividualVehicle['evaluationStatus'] })}>{['New', 'Fit complete', 'Test driven', 'Qualified', 'Eliminated'].map((item) => <option key={item}>{item}</option>)}</select></Field>
     <Field label="Notes" wide><textarea value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
+    <details className="questionnaire" data-wide open={Object.keys(form.salespersonResponses ?? {}).length > 0}>
+      <summary><b>Salesperson questionnaire</b><span>Vehicle-specific answers, documents, and follow-up notes</span></summary>
+      <p className="muted">Ask before negotiating or purchasing. A “Yes” does not verify the claim; attach the report, maintenance record, recall proof, or inspection result when available.</p>
+      {salespersonQuestions.map((item) => {
+        const response = form.salespersonResponses?.[item.id]
+        return <div className="sales-question" key={item.id}>
+          <div className="sales-question-heading"><span>{item.question}</span><b className={`importance importance-${item.importance.toLowerCase().replaceAll(' ', '-')}`}>{item.importance}</b></div>
+          <Field label="Response"><select value={response?.answer ?? 'Not asked'} onChange={(event) => updateQuestion(item.id, 'answer', event.target.value)}>{['Not asked', 'Yes', 'No', 'Unknown'].map((answer) => <option key={answer}>{answer}</option>)}</select></Field>
+          <Field label="Answer / evidence / follow-up"><textarea value={response?.notes ?? ''} onChange={(event) => updateQuestion(item.id, 'notes', event.target.value)} placeholder="Record the exact answer, promised document, amount, or follow-up." /></Field>
+        </div>
+      })}
+    </details>
     <div className="form-actions" data-wide>{button('Cancel', ArrowLeftRight, close, 'secondary')}<button className="button" type="submit"><Check size={17} />Save vehicle</button></div>
   </form></Modal>
 }
