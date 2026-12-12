@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { seedSettings, seedVehicles } from '../database/seed'
-import { durabilityScore, fitScore, mandatoryFailure, ownershipCost, purchasingScore, validateWeights, weightedAverage } from '../domain/scoring'
-import { vinSchema, type FitEvaluation } from '../domain/models'
+import { durabilityScore, fitScore, mandatoryFailure, ownershipCost, platformFitScore, purchasingScore, validateWeights, weightedAverage } from '../domain/scoring'
+import { vehicleSchema, vinSchema, type FitEvaluation } from '../domain/models'
 
 describe('AutoScout scoring', () => {
   it('excludes unanswered values from weighted averages and reports completeness', () => {
@@ -21,6 +21,29 @@ describe('AutoScout scoring', () => {
     const evaluation = { items: { Headroom: { result: 'Pass', score: 8, note: '' } } } as Pick<FitEvaluation, 'items'>
     const score = fitScore(evaluation, seedSettings.driverFitWeights)
     expect(score).toEqual({ score: 80, completeness: .15 })
+  })
+  it('weights researched platform comfort and reports its completeness', () => {
+    const vehicle = {
+      ...seedVehicles[0],
+      platformComfort: {
+        Headroom: { score: 8, notes: 'Measured with the target roof' },
+        'Legroom and knee clearance': { score: 6, notes: '' },
+      },
+    }
+    expect(platformFitScore(vehicle, seedSettings.driverFitWeights)).toEqual({
+      score: (8 * 10 * 15 + 6 * 10 * 20) / 35,
+      completeness: .35,
+      source: 'research',
+    })
+  })
+  it('falls back to the provisional estimate when no comfort research is entered', () => {
+    expect(platformFitScore(seedVehicles[0], seedSettings.driverFitWeights)).toEqual({
+      score: 95, completeness: 1, source: 'estimate',
+    })
+  })
+  it('adds empty platform comfort safely to older backups', () => {
+    const { platformComfort: _platformComfort, ...olderVehicle } = seedVehicles[0]
+    expect(vehicleSchema.parse(olderVehicle).platformComfort).toEqual({})
   })
   it('validates weights total 100 percent', () => {
     expect(validateWeights(seedSettings.driverFitWeights)).toBe(true)

@@ -9,12 +9,12 @@ import type { LucideIcon } from 'lucide-react'
 import { db } from './database/db'
 import { seedSettings } from './database/seed'
 import {
-  candidateStatuses, fitCategories, vinSchema, type CandidateStatus, type Dealership, type FitEvaluation,
-  type FitItem, type FitResult, type IndividualVehicle, type TestDrive, type Vehicle,
+  candidateStatuses, fitCategories, platformComfortCategories, vinSchema, type CandidateStatus, type Dealership, type FitEvaluation,
+  type FitItem, type FitResult, type IndividualVehicle, type PlatformComfortCategory, type TestDrive, type Vehicle,
 } from './domain/models'
 import {
   durabilityScore, evaluateRequirements, fitFailed, fitScore, mandatoryFailure, ownershipCost,
-  purchasingScore, validateWeights,
+  platformFitScore, purchasingScore, validateWeights,
 } from './domain/scoring'
 import { compressPhoto } from './services/photos'
 import { downloadJson, exportCsv, exportXlsx, parseBackup, previewSpreadsheet, type ImportPreview } from './services/importExport'
@@ -120,9 +120,9 @@ function PageHeading({ title, subtitle, action }: { title: string; subtitle: str
 
 function Dashboard(p: SharedProps) {
   const counts = Object.fromEntries(candidateStatuses.map((status) => [status, p.vehicles.filter((vehicle) => vehicle.status === status).length]))
-  const highest = [...p.vehicles].filter((vehicle) => vehicle.status !== 'Watchlist' && purchasingScore(vehicle.estimatedFit ? vehicle.estimatedFit * 10 : null, durabilityScore(vehicle, p.settings.durabilityWeights).score, p.settings.decisionWeights).score !== null).sort((a, b) =>
-    (purchasingScore(a.estimatedFit ? a.estimatedFit * 10 : null, durabilityScore(a, p.settings.durabilityWeights).score, p.settings.decisionWeights).score ?? -1) -
-    (purchasingScore(b.estimatedFit ? b.estimatedFit * 10 : null, durabilityScore(b, p.settings.durabilityWeights).score, p.settings.decisionWeights).score ?? -1)).reverse().slice(0, 3)
+  const overallRating = (vehicle: Vehicle) => purchasingScore(platformFitScore(vehicle, p.settings.driverFitWeights).score, durabilityScore(vehicle, p.settings.durabilityWeights).score, p.settings.decisionWeights).score
+  const highest = [...p.vehicles].filter((vehicle) => vehicle.status !== 'Watchlist' && overallRating(vehicle) !== null)
+    .sort((a, b) => (overallRating(b) ?? -1) - (overallRating(a) ?? -1)).slice(0, 3)
   const metrics = [
     ['Platforms', p.vehicles.length], ['Primary', counts.Primary], ['Reserve', counts.Reserve], ['Optional', counts.Optional],
     ['Watchlist', counts.Watchlist], ['Individual vehicles', p.individual.length], ['Visits', p.visits.length],
@@ -140,7 +140,7 @@ function Dashboard(p: SharedProps) {
     <div className="dashboard-grid">
       <section className="panel"><div className="panel-title"><h2>Highest-ranked research</h2><span className="pill warning">Provisional without actual fit</span></div>
         {highest.length ? highest.map((vehicle, index) => {
-          const score = purchasingScore(vehicle.estimatedFit ? vehicle.estimatedFit * 10 : null, durabilityScore(vehicle, p.settings.durabilityWeights).score, p.settings.decisionWeights)
+          const score = purchasingScore(platformFitScore(vehicle, p.settings.driverFitWeights).score, durabilityScore(vehicle, p.settings.durabilityWeights).score, p.settings.decisionWeights)
           return <div className="list-row" key={vehicle.id}><b className="rank">{index + 1}</b><div><strong>{vehicle.manufacturer} {vehicle.model}</strong><small>{vehicle.engine} · {vehicle.status}</small></div><span className="score">{score.score == null ? '—' : score.score.toFixed(0)}</span></div>
         }) : <Empty label="No ranked vehicles yet" />}
       </section>
@@ -156,9 +156,14 @@ function Dashboard(p: SharedProps) {
 function Shortlist(p: SharedProps & { compareIds: string[]; setCompareIds: (ids: string[]) => void }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('All')
+  const [sort, setSort] = useState('Overall rating')
   const [editor, setEditor] = useState<Vehicle | null>(null)
+  const rating = (vehicle: Vehicle) => purchasingScore(platformFitScore(vehicle, p.settings.driverFitWeights).score, durabilityScore(vehicle, p.settings.durabilityWeights).score, p.settings.decisionWeights).score
   const filtered = p.vehicles.filter((vehicle) => (status === 'All' || vehicle.status === status) &&
     `${vehicle.manufacturer} ${vehicle.model} ${vehicle.engine}`.toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => sort === 'Overall rating'
+      ? (rating(b) ?? -1) - (rating(a) ?? -1) || `${a.manufacturer} ${a.model}`.localeCompare(`${b.manufacturer} ${b.model}`)
+      : `${a.manufacturer} ${a.model}`.localeCompare(`${b.manufacturer} ${b.model}`))
   const changeStatus = async (vehicle: Vehicle, next: CandidateStatus) => {
     await db.vehicles.put({ ...vehicle, status: next, eliminationReason: next === 'Eliminated' ? 'Add reason in research editor' : '', updatedAt: now() })
     p.notify(`Moved to ${next}`)
@@ -167,18 +172,19 @@ function Shortlist(p: SharedProps & { compareIds: string[]; setCompareIds: (ids:
     <PageHeading title="Vehicle shortlist" subtitle="Research platforms, preserve history, and keep watchlist items separate." />
     <div className="filterbar"><label className="search"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search make, model, or engine" /></label>
       <select value={status} onChange={(event) => setStatus(event.target.value)}><option>All</option>{candidateStatuses.map((item) => <option key={item}>{item}</option>)}</select>
+      <select aria-label="Sort shortlist" value={sort} onChange={(event) => setSort(event.target.value)}><option>Overall rating</option><option>Name</option></select>
       {button('Add platform', Plus, () => setEditor(blankVehicle()))}
     </div>
     <div className="vehicle-grid">{filtered.map((vehicle) => {
       const durability = durabilityScore(vehicle, p.settings.durabilityWeights)
-      const fit = vehicle.estimatedFit === null ? null : vehicle.estimatedFit * 10
-      const overall = purchasingScore(fit, durability.score, p.settings.decisionWeights)
+      const fit = platformFitScore(vehicle, p.settings.driverFitWeights)
+      const overall = purchasingScore(fit.score, durability.score, p.settings.decisionWeights)
       const failed = mandatoryFailure(vehicle, p.settings.requirements)
       return <article className="vehicle-card" key={vehicle.id}>
         <div className="card-top"><span className={`status status-${vehicle.status.toLowerCase()}`}>{vehicle.status}</span><button className="text-button" onClick={() => setEditor(vehicle)}>Edit research</button></div>
         <h2>{vehicle.manufacturer} {vehicle.model}</h2><p className="engine">{vehicle.engine}</p>
         <div className="spec-row"><span><small>Price</small><b>{money(vehicle.price)}</b></span><span><small>Mileage</small><b>{vehicle.mileage?.toLocaleString() ?? 'Unknown'}</b></span><span><small>Drivetrain</small><b>{vehicle.drivetrain}</b></span></div>
-        <div className="score-strip"><span><small>Driver fit</small><b>{fit === null ? 'Unknown' : fit.toFixed(0)}{fit !== null && <em> est.</em>}</b></span><span><small>Durability</small><b>{durability.score?.toFixed(0) ?? 'Unknown'}<em>{Math.round(durability.completeness * 100)}% rated</em></b></span><span><small>Overall</small><b>{overall.score?.toFixed(0) ?? '—'}</b></span></div>
+        <div className="score-strip"><span><small>Driver fit</small><b>{fit.score === null ? 'Unknown' : fit.score.toFixed(0)}{fit.score !== null && <em>{fit.source === 'research' ? `${Math.round(fit.completeness * 100)}% researched` : 'est.'}</em>}</b></span><span><small>Durability</small><b>{durability.score?.toFixed(0) ?? 'Unknown'}<em>{Math.round(durability.completeness * 100)}% rated</em></b></span><span><small>Overall</small><b>{overall.score?.toFixed(0) ?? '—'}</b></span></div>
         <div className={`qualification ${failed ? 'blocked' : ''}`}><ShieldCheck size={17} />{failed ? 'Does not qualify — mandatory requirements unknown or unmet' : 'Mandatory requirements met'}<button onClick={() => alert(evaluateRequirements(vehicle, p.settings.requirements).map((result) => `${result.outcome}: ${result.reason}`).join('\n'))}>Why?</button></div>
         <div className="card-actions"><select aria-label={`Status for ${vehicle.model}`} value={vehicle.status} onChange={(event) => void changeStatus(vehicle, event.target.value as CandidateStatus)}>{candidateStatuses.map((item) => <option key={item}>{item}</option>)}</select>
           <label className="checkbox-label"><input type="checkbox" checked={p.compareIds.includes(vehicle.id)} onChange={(event) => p.setCompareIds(event.target.checked ? [...p.compareIds, vehicle.id] : p.compareIds.filter((id) => id !== vehicle.id))} />Compare</label>
@@ -192,7 +198,7 @@ function Shortlist(p: SharedProps & { compareIds: string[]; setCompareIds: (ids:
 function blankVehicle(): Vehicle {
   return { id: uid(), manufacturer: '', model: '', generation: '', years: '', trims: '', engine: 'Unknown', fuelType: 'Conventional gasoline', fuelGrade: 'Regular 87 octane', hybridStatus: 'Non-hybrid', displacement: null,
     targetTrim: '', transmission: 'Unknown', drivetrain: 'Unknown', mpg: null, legroom: null, headroom: null, cargo: null, groundClearance: null, price: null, targetLow: null, targetHigh: null, mileage: null,
-    status: 'Optional', engineConfidence: 'Unknown', transmissionConfidence: 'Unknown', certainty: 'Unknown', estimatedFit: null,
+    status: 'Optional', engineConfidence: 'Unknown', transmissionConfidence: 'Unknown', certainty: 'Unknown', estimatedFit: null, platformComfort: {},
     reportedDurability: null, reliabilityNotes: 'Unknown', concerns: 'Unknown', inspectionNotes: '', sources: '', notes: '', eliminationReason: '',
     lastVerified: null, createdAt: now(), updatedAt: now() }
 }
@@ -200,6 +206,10 @@ function blankVehicle(): Vehicle {
 function VehicleEditor({ vehicle, onClose, notify }: { vehicle: Vehicle; onClose: () => void; notify: (message: string) => void }) {
   const [form, setForm] = useState(vehicle)
   const number = (value: string) => value === '' ? null : Number(value)
+  const updateComfort = (category: PlatformComfortCategory, field: 'score' | 'notes', value: number | null | string) => {
+    const current = form.platformComfort?.[category] ?? { score: null, notes: '' }
+    setForm({ ...form, platformComfort: { ...form.platformComfort, [category]: { ...current, [field]: value } } })
+  }
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!form.manufacturer.trim() || !form.model.trim()) { notify('Manufacturer and model are required.'); return }
@@ -229,6 +239,17 @@ function VehicleEditor({ vehicle, onClose, notify }: { vehicle: Vehicle; onClose
     <Field label="Starting mileage"><input type="number" value={form.mileage ?? ''} onChange={(event) => setForm({ ...form, mileage: number(event.target.value) })} /></Field>
     <Field label="Candidate status"><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value as CandidateStatus })}>{candidateStatuses.map((item) => <option key={item}>{item}</option>)}</select></Field>
     <Field label="Estimated fit (1–10; research only)"><input type="number" min="1" max="10" step="0.1" value={form.estimatedFit ?? ''} onChange={(event) => setForm({ ...form, estimatedFit: number(event.target.value) })} /></Field>
+    <details className="comfort-editor" data-wide open={Object.keys(form.platformComfort ?? {}).length > 0}>
+      <summary><b>Tall-driver platform comfort research</b><span>Rate only what you know; unanswered areas stay unknown.</span></summary>
+      <p className="muted">Use published dimensions, owner reports, and in-person platform testing. A sunroof, center console, seat shape, and pedal position can change practical fit even when headline room looks adequate.</p>
+      {platformComfortCategories.map((category) => {
+        const item = form.platformComfort?.[category]
+        return <div className="platform-comfort-row" key={category}>
+          <Field label={category}><input type="number" min="1" max="10" step="0.5" value={item?.score ?? ''} onChange={(event) => updateComfort(category, 'score', number(event.target.value))} placeholder="1–10" /></Field>
+          <Field label={`${category} evidence / concerns`}><input value={item?.notes ?? ''} onChange={(event) => updateComfort(category, 'notes', event.target.value)} placeholder="Source, trim/seat caveat, or physical test note" /></Field>
+        </div>
+      })}
+    </details>
     <Field label="Engine confidence"><select value={form.engineConfidence} onChange={(event) => setForm({ ...form, engineConfidence: event.target.value as Vehicle['engineConfidence'], reportedDurability: null })}>{['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>
     <Field label="Transmission confidence"><select value={form.transmissionConfidence} onChange={(event) => setForm({ ...form, transmissionConfidence: event.target.value as Vehicle['transmissionConfidence'], reportedDurability: null })}>{['Very high', 'High', 'Moderate-high', 'Moderate', 'Moderate-low', 'Low', 'Very low', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>
     <Field label="Long-term certainty"><select value={form.certainty} onChange={(event) => setForm({ ...form, certainty: event.target.value as Vehicle['certainty'], reportedDurability: null })}>{['Low', 'Low-moderate', 'Moderate', 'Moderate-high', 'High', 'Unknown'].map((item) => <option key={item}>{item}</option>)}</select></Field>
@@ -388,7 +409,10 @@ function Compare(p: SharedProps & { ids: string[] }) {
     ['Cargo capacity', (vehicle) => vehicle.cargo ?? 'Unknown'], ['Combined MPG', (vehicle) => vehicle.mpg ?? 'Unknown'],
     ['Ground clearance', (vehicle) => vehicle.groundClearance ?? 'Unknown'], ['Purchase price', (vehicle) => money(vehicle.price)],
     ['Starting mileage', (vehicle) => vehicle.mileage?.toLocaleString() ?? 'Unknown'],
-    ['Estimated fit', (vehicle) => vehicle.estimatedFit === null ? 'Unknown' : `${vehicle.estimatedFit}/10 · provisional`],
+    ['Tall-driver fit', (vehicle) => {
+      const fit = platformFitScore(vehicle, p.settings.driverFitWeights)
+      return fit.score === null ? 'Unknown' : `${(fit.score / 10).toFixed(1)}/10 · ${fit.source === 'research' ? `${Math.round(fit.completeness * 100)}% researched` : 'provisional estimate'}`
+    }],
     ['Durability', (vehicle) => durabilityScore(vehicle, p.settings.durabilityWeights).score?.toFixed(0) ?? 'Unknown'],
     ['Reliability concerns', (vehicle) => vehicle.concerns], ['Maintenance / inspection', (vehicle) => vehicle.inspectionNotes || 'Unknown'],
   ]
@@ -400,7 +424,7 @@ function Compare(p: SharedProps & { ids: string[] }) {
         <div className="comparison-label sticky"><b>Criteria</b></div>{selected.map((vehicle) => <div className="comparison-head" key={vehicle.id}><span className={`status status-${vehicle.status.toLowerCase()}`}>{vehicle.status}</span><h2>{vehicle.manufacturer}<br />{vehicle.model}</h2></div>)}{baseline && <div className="comparison-head baseline"><span className="status">Baseline</span><h2>2013 Ford<br />Escape</h2><small>Physical reference only</small></div>}
         {rows.map(([label, render]) => <div className="comparison-row-fragment" key={label}><div className="comparison-label sticky">{label}</div>{selected.map((vehicle) => <div className="comparison-cell" key={vehicle.id}>{render(vehicle)}</div>)}{baseline && <div className="comparison-cell baseline">Fit score: 5/10</div>}</div>)}
         <div className="comparison-row-fragment"><div className="comparison-label sticky">Overall purchasing score</div>{selected.map((vehicle) => {
-          const fit = vehicle.estimatedFit === null ? null : vehicle.estimatedFit * 10
+          const fit = platformFitScore(vehicle, p.settings.driverFitWeights).score
           const result = purchasingScore(fit, durabilityScore(vehicle, p.settings.durabilityWeights).score, p.settings.decisionWeights)
           return <div className="comparison-cell score" key={vehicle.id}>{result.score?.toFixed(1) ?? '—'}<small>{result.completeness < 1 ? 'incomplete / provisional' : 'complete'}</small></div>
         })}{baseline && <div className="comparison-cell baseline">Reference</div>}</div>
@@ -411,11 +435,12 @@ function Compare(p: SharedProps & { ids: string[] }) {
         if (!platform) return null
         const evaluation = [...p.evaluations].reverse().find((item) => item.individualVehicleId === record.id) ?? null
         const actualFit = fitScore(evaluation, p.settings.driverFitWeights)
-        const fit = actualFit.score ?? (platform.estimatedFit === null ? null : platform.estimatedFit * 10)
+        const platformFit = platformFitScore(platform, p.settings.driverFitWeights)
+        const fit = actualFit.score ?? platformFit.score
         const qualificationVehicle = { ...platform, price: record.advertisedPrice ?? record.outTheDoorPrice ?? platform.price, mileage: record.mileage ?? platform.mileage }
         const blocked = mandatoryFailure(qualificationVehicle, p.settings.requirements) || platform.status === 'Watchlist' || fitFailed(evaluation)
         const result = purchasingScore(fit, durabilityScore(platform, p.settings.durabilityWeights).score, p.settings.decisionWeights)
-        return <article className="vehicle-card" key={record.id}><div className="card-top"><span className="status">{record.evaluationStatus}</span><code>{record.vin || 'VIN pending'}</code></div><h2>{record.year} {platform.manufacturer} {platform.model}</h2><div className="score-strip"><span><small>Driver fit</small><b>{fit?.toFixed(0) ?? 'Unknown'}{actualFit.score !== null ? <em>actual</em> : <em>estimated</em>}</b></span><span><small>Overall</small><b>{result.score?.toFixed(0) ?? '—'}</b></span><span><small>Fit complete</small><b>{Math.round(actualFit.completeness * 100)}%</b></span></div><div className={`qualification ${blocked ? 'blocked' : ''}`}><ShieldCheck size={16} />{blocked ? 'Excluded from active ranking' : 'Qualified for active ranking'}</div></article>
+        return <article className="vehicle-card" key={record.id}><div className="card-top"><span className="status">{record.evaluationStatus}</span><code>{record.vin || 'VIN pending'}</code></div><h2>{record.year} {platform.manufacturer} {platform.model}</h2><div className="score-strip"><span><small>Driver fit</small><b>{fit?.toFixed(0) ?? 'Unknown'}{actualFit.score !== null ? <em>actual</em> : <em>{platformFit.source === 'research' ? 'platform research' : 'estimated'}</em>}</b></span><span><small>Overall</small><b>{result.score?.toFixed(0) ?? '—'}</b></span><span><small>Fit complete</small><b>{Math.round(actualFit.completeness * 100)}%</b></span></div><div className={`qualification ${blocked ? 'blocked' : ''}`}><ShieldCheck size={16} />{blocked ? 'Excluded from active ranking' : 'Qualified for active ranking'}</div></article>
       })}</div>
     </section>}
   </>

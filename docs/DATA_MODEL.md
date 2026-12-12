@@ -2,7 +2,7 @@
 
 ## Entities
 
-- **Vehicle**: research for a platform and distinct powertrain configuration.
+- **Vehicle**: research for a platform and distinct powertrain configuration, including optional tall-driver comfort scores and evidence by fit category.
 - **IndividualVehicle**: one VIN-specific example associated with a platform by stable internal ID.
 - **FitEvaluation**: quick or comprehensive categorical assessment and optional 1–10 scores.
 - **TestDrive**: repeatable observations for an individual vehicle.
@@ -23,7 +23,7 @@ Vehicle 1 ── * IndividualVehicle 1 ── * FitEvaluation
 
 ## Missing values
 
-Numeric facts are nullable, text research defaults may be `Unknown`, and unanswered fit scores are `null`. Neither missing fit nor missing durability is substituted with zero. Unknown mandatory requirements fail qualification until evidence is provided.
+Numeric facts are nullable, text research defaults may be `Unknown`, and unanswered fit scores are `null`. Platform comfort categories are migration-safe optional records; older version 1 records parse with an empty comfort assessment. Neither missing fit nor missing durability is substituted with zero. Unknown mandatory requirements fail qualification until evidence is provided.
 
 ## Backup
 

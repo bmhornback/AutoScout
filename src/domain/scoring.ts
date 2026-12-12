@@ -42,6 +42,18 @@ export function fitScore(evaluation: Pick<FitEvaluation, 'items'> | null, weight
   })
   return weightedAverage(items)
 }
+export function platformFitScore(vehicle: Pick<Vehicle, 'estimatedFit' | 'platformComfort'>, weights: Settings['driverFitWeights']) {
+  const researched = weightedAverage(Object.entries(weights).map(([category, weight]) => {
+    const score = vehicle.platformComfort?.[category as keyof Vehicle['platformComfort']]?.score
+    return { score: score == null ? null : score * 10, weight }
+  }))
+  if (researched.score !== null) return { ...researched, source: 'research' as const }
+  return {
+    score: vehicle.estimatedFit === null ? null : vehicle.estimatedFit * 10,
+    completeness: vehicle.estimatedFit === null ? 0 : 1,
+    source: 'estimate' as const,
+  }
+}
 export function fitFailed(evaluation: FitEvaluation | null) {
   if (!evaluation || evaluation.overrideFitGate) return false
   return Object.values(evaluation.items).some((item: FitItem) => item.result === 'Fail')

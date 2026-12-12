@@ -23,3 +23,12 @@ AutoScout is intended for use while parked. Do not interact with evaluation cont
 ## Offline behavior
 
 Research, records, evaluation, photos, calculations, and local exports do not need network access. Recall, listing, map, and decoder links do. The in-app online indicator reflects current connectivity.
+## Platform comfort for a tall driver
+
+Open **Shortlist → Edit research** on a platform and expand **Tall-driver platform comfort research**. Rate a category only when you have evidence, and record the source or physical caveat beside it. Useful evidence includes published dimensions, sunroof headroom, front-seat travel, knee and console clearance, steering-wheel reach, windshield/traffic-light visibility, entry/exit, and owner reports tied to a specific trim or seat.
+
+An unanswered category remains unknown and is excluded from the weighted result. Partial platform estimates show their research completeness. A later VIN-specific fit evaluation takes precedence over platform research.
+
+## Shortlist order
+
+The shortlist starts with the highest overall purchasing rating. Each newly added or imported platform is scored with the same driver-fit and durability weights as existing platforms once its inputs are entered. Unknown and partial research remains explicitly incomplete.

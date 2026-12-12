@@ -4,6 +4,8 @@
 
 Mobile shell, shortlist, VIN records, quick/detailed fit, test drives, durability and purchasing calculations, comparison, dealerships, local photos, ownership cost, import/export, offline caching, settings, tests, and Pages deployment.
 
+The shortlist now defaults to descending overall rating. Platform research includes weighted tall-driver comfort categories with evidence notes and completeness, and all subsequently added or imported platforms use the same automatic scoring path.
+
 ## Near term
 
 - Add authoritative workbook fixtures and exact workbook scoring mappings.

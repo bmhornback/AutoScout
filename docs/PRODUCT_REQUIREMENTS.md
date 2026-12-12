@@ -11,6 +11,7 @@ AutoScout supports a research-to-purchase workflow for a tall driver with a long
 5. Make driver-fit failure a mandatory gate unless an explicit documented override is recorded.
 6. Keep scores qualitative and explain their inputs and completeness.
 7. Support mobile quick fit, detailed fit, and separate repeatable test drives.
+   - Compare platform-level tall-driver comfort before a specific VIN is available, including headroom, knee clearance, seat travel/support, steering reach, visibility, entry/exit, and ride comfort.
 8. Store records and photographs locally; provide explicit backup and restore.
 9. Work offline after installation and after the first successful load.
 10. Deploy statically on GitHub Pages without a server.
@@ -20,3 +21,5 @@ AutoScout supports a research-to-purchase workflow for a tall driver with a long
 The supplied workbook is seeded into `src/database/seed.ts`. Its qualitative scores and shopping targets are preserved; the app does not represent them as measured failure rates or live listings. Physical-fit estimates remain provisional until actual dealership evaluations are recorded.
 
 Vehicle modification planning, automatic dealership scraping, cloud synchronization, accounts, and paid backend features are intentionally outside this MVP.
+
+Platform research scores and the shortlist ranking are recalculated with the same configured weights for every added or imported platform. The shortlist defaults to highest overall rating first; unknown research is not treated as zero.

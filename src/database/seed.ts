@@ -42,6 +42,7 @@ export const seedVehicles: Vehicle[] = candidates.map((candidate, index) => {
   certainty: details.certainty,
   reportedDurability: details.reportedDurability,
   estimatedFit: details.estimatedFit,
+  platformComfort: {},
   reliabilityNotes: details.strengths,
   concerns: details.concerns,
   inspectionNotes: details.inspection,

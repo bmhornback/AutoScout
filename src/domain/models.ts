@@ -5,6 +5,15 @@ export type CandidateStatus = (typeof candidateStatuses)[number]
 export type FitResult = 'Pass' | 'Marginal' | 'Fail' | 'Not evaluated'
 export type Confidence = 'Very high' | 'High' | 'Moderate-high' | 'Moderate' | 'Moderate-low' | 'Low' | 'Very low' | 'Unknown'
 export type Uncertainty = 'Low' | 'Low-moderate' | 'Moderate' | 'Moderate-high' | 'High' | 'Unknown'
+export const platformComfortCategories = [
+  'Headroom', 'Legroom and knee clearance', 'Seat comfort and support', 'Steering wheel positioning',
+  'Shoulder and hip room', 'Visibility', 'Entry and exit', 'Ride comfort',
+] as const
+export type PlatformComfortCategory = (typeof platformComfortCategories)[number]
+const platformComfortItemSchema = z.object({
+  score: z.number().min(1).max(10).nullable().default(null),
+  notes: z.string().default(''),
+})
 
 export const vehicleSchema = z.object({
   id: z.string(), manufacturer: z.string().min(1), model: z.string().min(1),
@@ -23,6 +32,7 @@ export const vehicleSchema = z.object({
   certainty: z.enum(['Low', 'Low-moderate', 'Moderate', 'Moderate-high', 'High', 'Unknown']),
   reportedDurability: z.number().min(0).max(10).nullable().default(null),
   estimatedFit: z.number().min(1).max(10).nullable(),
+  platformComfort: z.partialRecord(z.enum(platformComfortCategories), platformComfortItemSchema).default({}),
   reliabilityNotes: z.string().default('Unknown'), concerns: z.string().default('Unknown'),
   inspectionNotes: z.string().default(''), sources: z.string().default(''), notes: z.string().default(''),
   eliminationReason: z.string().default(''), lastVerified: z.string().nullable(),
