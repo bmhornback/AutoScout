@@ -42,8 +42,7 @@ class AutoScoutDatabase extends Dexie {
       photos: 'id, individualVehicleId, category', settings: 'id',
     }).upgrade(async (transaction) => {
       const vehiclesTable = transaction.table<Vehicle>('vehicles')
-      const existing = await vehiclesTable.toArray()
-      const existingIds = new Set(existing.map((vehicle) => vehicle.id))
+      const existingIds = new Set(await vehiclesTable.toCollection().primaryKeys() as string[])
       const missingSeeds = seedVehicles.filter((vehicle) => !existingIds.has(vehicle.id))
       if (missingSeeds.length) await vehiclesTable.bulkAdd(missingSeeds)
     })
