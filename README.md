@@ -16,7 +16,7 @@ All user-created VINs, contacts, notes, photographs, and backups remain in the b
 - XLSX research import with preview, CSV/XLSX research export, and versioned JSON backup/restore
 - Offline application shell, local persistence, and mobile installation
 
-The supplied `SUV_Dealership_Shortlist_Powertrain_Scoring.xlsx` workbook is used as the authoritative shortlist seed. The target values are qualitative research estimates and remain explicitly provisional; unknown values are not invented.
+The supplied shortlist workbook is used as the authoritative seed for crossovers/SUVs, trucks, and dream classics. Target values are qualitative research estimates and remain explicitly provisional; unknown values are not invented.
 
 ## Development
 
